@@ -7,8 +7,12 @@ export const codigoNuevo = () => Array.from(crypto.getRandomValues(new Uint8Arra
 const azarReal = Math.random;
 function sembrado(a) { return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
-export function conectar(codigo, crear, { alCambiar, alEmpezar, alCaer }) {
-  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/sala/${codigo}${crear ? '?crear' : ''}`);
+// Pregunta al servidor en qué sala pública hay lugar
+export async function buscarSala(no = '') { const r = await fetch(`/sala/rapida?no=${no}`, { cache: 'no-store' }); if (!r.ok) throw new Error('sin sala'); return (await r.json()).codigo; }
+
+// modo: 'crear', 'rapida' o '' para entrar con un código
+export function conectar(codigo, modo, { alCambiar, alEmpezar, alCaer }) {
+  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/sala/${codigo}${modo ? `?${modo}` : ''}`);
   const locales = crearDispositivos();
   const puestos = [0, 1, 2, 3].map((i) => ({ i, bot: true, tu: false, nombre: 'En línea', estado: vacio() }));
   let cola = [], abierta = false, n = 0, corriendo = false, buscando = null, acum = 0, tic = 0, semilla = 0, ultimo = '', toque = 0, proximo = 0, pasoActual = null, muestras = new Map(), ajustes = [], cerrada = false;
@@ -16,7 +20,7 @@ export function conectar(codigo, crear, { alCambiar, alEmpezar, alCaer }) {
   const mandar = (o) => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); };
 
   const red = {
-    codigo, yo: 0, jefe: 0, ocupados: [false, false, false, false], jugadores: 0, chispas: null, puestos, desfases: 0, vigia: null,
+    codigo, yo: 0, jefe: 0, ocupados: [false, false, false, false], jugadores: 0, publica: false, inicia: 0, chispas: null, puestos, desfases: 0, vigia: null,
     get enPartida() { return n > 0 || buscando !== null; }, get corriendo() { return corriendo; }, get cerrada() { return cerrada; }, get atraso() { return cola.length; }, get n() { return n; },
     // Lo que el torneo ve como controles: el estado lo pone la red en cada paso
     dispositivos: { lista: puestos, leer() {}, cerrar() {} },
@@ -94,7 +98,7 @@ export function conectar(codigo, crear, { alCambiar, alEmpezar, alCaer }) {
   ws.addEventListener('message', (e) => {
     const m = JSON.parse(e.data);
     if (Array.isArray(m)) { if (n) cola.push(m); return; }
-    if (m.t === 'sala') { abierta = true; red.yo = m.yo; red.jefe = m.jefe; red.ocupados = m.puestos; puestos.forEach((p, i) => { p.tu = i === m.yo; p.nombre = p.tu ? 'Tú' : 'En línea'; }); alCambiar(red); }
+    if (m.t === 'sala') { abierta = true; red.yo = m.yo; red.jefe = m.jefe; red.ocupados = m.puestos; red.publica = !!m.publica; red.inicia = m.faltan == null ? 0 : performance.now() + m.faltan; puestos.forEach((p, i) => { p.tu = i === m.yo; p.nombre = p.tu ? 'Tú' : 'En línea'; }); alCambiar(red); }
     else if (m.t === 'empieza') { red.jugadores = m.jugadores; puestos.forEach((p, i) => { p.bot = i >= m.jugadores; }); n = 0; cola = []; alEmpezar(red); }
     else if (m.t === 'va') { cola.push(m); buscar(); }
     else if (m.t === 'ajuste') { if (ajustes.length < 20 && Array.isArray(m.f) && m.f.length === 4 && m.f.every((f) => Array.isArray(f) && f.length === 4 && f.every(Number.isFinite))) ajustes.push(m); }

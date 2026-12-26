@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import './multi.css';
 import { Luchador, PANDAS, crearDispositivos } from './luchador.js';
 import { crearMapa, enMapa } from './mapa.js';
-import { conectar, codigoNuevo } from './red.js';
+import { buscarSala, conectar, codigoNuevo } from './red.js';
 
 const modulos = import.meta.glob('./arenas/*.js');
 // Orden del viaje. Los archivos que no existan todavía se saltan.
@@ -30,6 +30,7 @@ export function crearTorneo({ abrir, salir }) {
   const limpiar = () => raiz.replaceChildren();
   function terminarTodo() { limpiar(); dispositivos.cerrar(); dispositivos = SIN_CONTROLES; red?.cerrar(); red = null; }
   const nombreDe = (i) => `${PANDAS[i].nombre}${red && puestos[i]?.tu ? ' (tú)' : ''}`;
+  const ESPERA_REGLAS = 12; // segundos, solo en línea
   const algunoAprieta = (b = 'a') => dispositivos.lista.some((d) => d.estado?.[b]);
 
   // ---------- Sala ----------
@@ -77,18 +78,23 @@ export function crearTorneo({ abrir, salir }) {
     crear(ctx) {
       const { escena, kit, audio } = ctx, js = escenario(ctx);
       const caja = nodo('div', 'sala sala-red', raiz);
-      let antes = [false, false, false, false], intentos = 0;
+      let antes = [false, false, false, false], intentos = 0, nota = null, dicho = '';
       const enlace = () => `${location.origin}${location.pathname}?sala=${red.codigo}`;
       function volver() { history.replaceState(null, '', location.pathname); terminarTodo(); salir(); }
-      function unir(c, crear) {
-        caja.replaceChildren(); nodo('h2', '', caja, crear ? 'Creando la sala…' : `Entrando a la sala ${c}…`);
-        const propia = conectar(c, crear, {
+      async function rapida(no = '') {
+        caja.replaceChildren(); nodo('h2', '', caja, 'Buscando jugadores…');
+        let c; try { c = await buscarSala(no); } catch { if (caja.isConnected && !red) inicio('No se pudo conectar. Revisa tu internet e intenta de nuevo.'); return; }
+        if (caja.isConnected && !red) unir(c, 'rapida');
+      }
+      function unir(c, modo) {
+        caja.replaceChildren(); nodo('h2', '', caja, modo === 'crear' ? 'Creando la sala…' : modo === 'rapida' ? 'Buscando jugadores…' : `Entrando a la sala ${c}…`);
+        const propia = conectar(c, modo, {
           alCambiar() { if (red === propia && !red.enPartida && caja.isConnected) pintar(); },
           alEmpezar() { if (red !== propia) return; dispositivos = red.dispositivos; puestos = red.puestos.slice(0, red.jugadores); chispas = [0, 0, 0, 0]; parada = 0; limpiar(); viajar(); },
           alCaer(motivo) {
             if (red !== propia) return; red = null;
-            if (crear && motivo === 'ocupada' && ++intentos < 5) { unir(codigoNuevo(), true); return; }
-            if (caja.isConnected) { inicio(motivo === 'ocupada' ? 'No se pudo crear la sala. Intenta de nuevo.' : motivo); return; }
+            if (modo && motivo === 'ocupada' && ++intentos < 5) { if (modo === 'crear') unir(codigoNuevo(), 'crear'); else rapida(c); return; }
+            if (caja.isConnected) { inicio(motivo === 'ocupada' ? 'No se pudo abrir la sala. Intenta de nuevo.' : motivo); return; }
             dispositivos = SIN_CONTROLES; ctx.hud.aviso(motivo, 3); setTimeout(() => { terminarTodo(); salir(); }, 2200);
           }
         });
@@ -96,12 +102,13 @@ export function crearTorneo({ abrir, salir }) {
       }
       function inicio(error = '') {
         antes = [false, false, false, false]; caja.replaceChildren();
-        nodo('h2', '', caja, 'Jugar en línea'); nodo('p', error ? 'error' : '', caja, error || 'Cada quien juega desde su computadora o su celular. Los puestos libres los juegan bots.');
-        const fila = nodo('div', 'fila', caja), b = nodo('button', '', fila, 'Crear sala'); b.addEventListener('click', () => { audio.arrancar(); unir(codigoNuevo(), true); });
+        nodo('h2', '', caja, 'Jugar en línea'); nodo('p', error ? 'error' : '', caja, error || 'Partida rápida te junta con quien esté conectado. Para jugar con tus amigos, crea una sala y comparte el código.');
+        const fila = nodo('div', 'fila', caja), b = nodo('button', '', fila, 'Partida rápida'); b.addEventListener('click', () => { audio.arrancar(); intentos = 0; rapida(); });
+        const cs = nodo('button', 'segundo', fila, 'Crear sala'); cs.addEventListener('click', () => { audio.arrancar(); intentos = 0; unir(codigoNuevo(), 'crear'); });
         const f = nodo('form', 'entrar', fila), c = nodo('input', '', f); c.maxLength = 4; c.placeholder = 'CÓDIGO'; c.autocomplete = 'off'; c.setAttribute('aria-label', 'Código de la sala');
         const e = nodo('button', 'segundo', f, 'Entrar');
         c.addEventListener('input', () => { c.value = c.value.toUpperCase().replace(/[^A-Z]/g, ''); });
-        f.addEventListener('submit', (ev) => { ev.preventDefault(); if (c.value.length === 4) { audio.arrancar(); unir(c.value, false); } else c.focus(); });
+        f.addEventListener('submit', (ev) => { ev.preventDefault(); if (c.value.length === 4) { audio.arrancar(); unir(c.value, ''); } else c.focus(); });
         const v = nodo('button', 'segundo', caja, 'Volver a la portada'); v.addEventListener('click', volver); b.focus();
       }
       function pintar() {
@@ -120,11 +127,11 @@ export function crearTorneo({ abrir, salir }) {
           try { if (matchMedia('(pointer: coarse)').matches && navigator.share) await navigator.share({ title: 'Panda Claus', text: '¡Entra a mi sala!', url: enlace() }); else { await navigator.clipboard.writeText(enlace()); inv.textContent = 'Enlace copiado'; } } catch (e) { if (e.name !== 'AbortError') nota.textContent = enlace(); }
         });
         const v = nodo('button', 'segundo', botones, 'Salir'); v.addEventListener('click', volver);
-        const nota = nodo('p', 'nota', caja, jefe ? 'Comparte el código o el enlace. Empieza cuando estén todos.' : `Esperando a que ${PANDAS[red.jefe].nombre} empiece el viaje.`);
+        dicho = ''; nota = nodo('p', 'nota', caja, red.publica ? 'Buscando jugadores… Puedes esperar o empezar contra bots.' : jefe ? 'Comparte el código o el enlace. Empieza cuando estén todos.' : `Esperando a que ${PANDAS[red.jefe].nombre} empiece el viaje.`);
       }
-      if (red) pintar(); else if (codigo) unir(codigo, false); else inicio();
+      if (red) pintar(); else if (codigo) unir(codigo, ''); else inicio();
       const piso = [kit.colision(0, -1, 0, 40, 1, 30)];
-      return { update(dt) { js.forEach((j, i) => { j.modo = red?.ocupados[i] ? 'celebrar' : null; j.mover(dt, piso); }); } };
+      return { update(dt) { if (red?.inicia && nota) { const s = `¡Hay rivales! Empieza en ${Math.max(0, Math.ceil((red.inicia - performance.now()) / 1000))} s`; if (s !== dicho) nota.textContent = dicho = s; } js.forEach((j, i) => { j.modo = red?.ocupados[i] ? 'celebrar' : null; j.mover(dt, piso); }); } };
     }
   });
 
@@ -208,7 +215,7 @@ export function crearTorneo({ abrir, salir }) {
       const cs = nodo('div', 'fila', reglas);
       puestos.forEach((d, i) => { const f = nodo('div', 'puesto dentro', cs); f.style.setProperty('--c', PANDAS[i].color); nodo('strong', '', f, PANDAS[i].nombre); nodo('span', '', f, d.nombre); });
       nodo('p', 'nota', reglas, `Primer botón: ${def.controles.a}.${def.controles.b ? `  Segundo botón: ${def.controles.b}.` : ''}`);
-      nodo('p', 'listo', reglas, 'Aprieta el primer botón para empezar');
+      const pista = nodo('p', 'listo', reglas, 'Aprieta el primer botón para empezar'); let dicho = '';
       let tabla = null, cifras = [];
 
       function empezar() {
@@ -238,7 +245,11 @@ export function crearTorneo({ abrir, salir }) {
           const jugando = fase === 'juego';
           if (jugando) for (const j of jugadores) { if (j.humano) Object.assign(j.mando, puestos[j.i].estado); else nivel.pensar(j, dt, t); }
           nivel.update(dt, t, jugando);
-          if (fase === 'reglas' && t > 0.6 && algunoAprieta()) empezar();
+          if (fase === 'reglas') {
+            // En línea nadie puede dejar trabada la sala: las reglas pasan solas
+            if (red) { const s = `Empieza en ${Math.max(0, Math.ceil(ESPERA_REGLAS - t))} s. Primer botón para empezar ya`; if (s !== dicho) pista.textContent = dicho = s; }
+            if ((t > 0.6 && algunoAprieta()) || (red && t > ESPERA_REGLAS)) empezar();
+          }
           else if (fase === 'cuenta') {
             cuenta -= dt; const n = Math.ceil(cuenta);
             if (n !== ultimo) { ultimo = n; if (n > 0) { hud.aviso(`${n}`, 0.8); audio.efecto('moneda'); } }
@@ -248,7 +259,7 @@ export function crearTorneo({ abrir, salir }) {
             jugadores.forEach((j, i) => { const s = `${Math.floor(j.puntos)}`; if (cifras[i].textContent !== s) cifras[i].textContent = s; });
             if (reloj <= 0) acabar();
           } else if (fase === 'fin') { espera -= dt; if (espera <= 0) resultados(); }
-          else if (fase === 'resultados') { espera -= dt; if (espera <= 0 && algunoAprieta()) { fase = 'listo'; limpiar(); base.completar(); } }
+          else if (fase === 'resultados') { espera -= dt; if ((espera <= 0 && algunoAprieta()) || (red && espera < -8)) { fase = 'listo'; limpiar(); base.completar(); } }
           for (let i = flotantes.length - 1; i >= 0; i--) {
             const f = flotantes[i]; f.t += dt; f.p.y += dt * 1.3; v.copy(f.p).project(camara);
             f.e.style.transform = `translate(${((v.x + 1) / 2) * innerWidth}px, ${((1 - v.y) / 2) * innerHeight}px) translate(-50%, -50%)`; f.e.style.opacity = `${1 - f.t}`;
@@ -282,7 +293,7 @@ export function crearTorneo({ abrir, salir }) {
         dispositivos.leer(); js.forEach((j) => j.mover(dt, cajas));
         const a = Math.sin(t * 0.3) * 0.3; camara.position.set(1.4 + Math.sin(a) * 12, 4.2, Math.cos(a) * 12); camara.lookAt(1.4, 2.6, 0);
         if (t > prox) { prox = t + 0.45; kit.estallido(escena, [-10 + Math.random() * 22, 7 + Math.random() * 4, -6], cs[(Math.random() * cs.length) | 0], 30, 6); audio.efecto('cohete'); }
-        if (!fin && t > 3 && algunoAprieta()) { fin = true; ctx.completar(); }
+        if (!fin && ((t > 3 && algunoAprieta()) || (red && t > 20))) { fin = true; ctx.completar(); }
       } };
     }
   };
