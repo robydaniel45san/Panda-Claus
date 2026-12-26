@@ -301,7 +301,7 @@ export function crearTorneo({ abrir, salir }) {
       terminarTodo(); dispositivos = crearDispositivos();
       await cargarArenas(solo ? [solo] : RUTA);
       if (!arenas.length) { terminarTodo(); salir(); return; }
-      if (solo) { puestos = [dispositivos.lista[0]]; chispas = [0, 0, 0, 0]; parada = 0; abrir(partida(arenas[0]), { etiqueta: arenas[0].pais, seguir: () => { terminarTodo(); salir(); } }); return; }
+      if (solo) { puestos = [dispositivos.lista[0]]; puestos[0].bot = /[?&]bots/.test(location.search); chispas = [0, 0, 0, 0]; parada = 0; abrir(partida(arenas[0]), { etiqueta: arenas[0].pais, seguir: () => { terminarTodo(); salir(); } }); return; }
       abrir(sala, { etiqueta: '1 a 4 jugadores', breve: true, seguir: viajar });
     }
   };

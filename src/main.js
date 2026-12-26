@@ -179,6 +179,7 @@ const url = new URLSearchParams(location.search), pedido = +url.get('nivel'), ar
 crearTactil();
 window.__juego = {
   render, camara, input, hud, cargar, get estado() { return estado; }, get escena() { return escena; }, get nivel() { return nivel; }, get indice() { return indice; }, get listo() { return !cambiando; }, get red() { return red; },
+  pintar() { compositor.render(); },
   avanzar(seg, cada) { for (let k = 0; k < seg * 60; k++) { cada?.(k); paso(1 / 60); } }
 };
 if (pedido) cargar(pedido - 1);

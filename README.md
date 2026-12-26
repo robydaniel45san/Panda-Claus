@@ -8,6 +8,16 @@ Creado por **Corporación Pandas Dev**, Santa Cruz de la Sierra, Bolivia · [www
 
 Hecho para el Christmas Game Hackathon.
 
+## Videos
+
+[![Tráiler de Panda Claus](videos/portada.jpg)](videos/panda-claus-trailer.mp4)
+
+- [Tráiler de 2 minutos](videos/panda-claus-trailer.mp4)
+- [Teaser de la historia (30 s)](videos/teaser-historia.mp4)
+- [Teaser de los minijuegos (30 s)](videos/teaser-minijuegos.mp4)
+
+Todo lo que se ve es el juego de verdad, grabado cuadro por cuadro. La música son arreglos propios, hechos por código, de villancicos de dominio público.
+
 ## Qué tiene
 
 - **Historia en 5 capítulos:** la guardia, la azotea, el vuelo por el mundo, la carrera entre micros y la cena. Cada uno abre con una página de libro. El mensaje: *"Un paso más, hijito. Solo uno más."*
