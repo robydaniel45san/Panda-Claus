@@ -9,6 +9,9 @@ const SERVIDORES = [[-4.5, -8.6, 0], [3.5, -8.6, 0], [11.4, -3, -Math.PI / 2], [
 export default {
   id: 'oficina',
   titulo: 'La guardia',
+  ayuda: { titulo: 'La guardia', meta: 'Reinicia los 5 servidores antes de que caiga producción. Tienes 100 segundos.',
+    teclas: [['Moverte', 'W A S D'], ['Reiniciar un servidor', 'E'], ['Saltar', 'Espacio'], ['Correr', 'Shift'], ['Girar la cámara', 'Mouse']],
+    puntos: ['Párate frente a un servidor y mantén apretado hasta que se llene la barra.', 'Salta encima de los bugs para resolverlos. Si te tocan, pierdes 4 segundos.', 'Al terminar, toma el ascensor a la azotea.'] },
   hora: '21:00',
   crear(ctx) {
     const { THREE, escena, camara, input, hud, audio, kit, estado } = ctx;

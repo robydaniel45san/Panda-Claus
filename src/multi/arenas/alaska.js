@@ -4,7 +4,8 @@ const R = 11.5, CARGA = 3;
 export default {
   id: 'alaska', pais: 'Alaska', titulo: 'Guerra de nieve', lugar: [-150, 64],
   regla: 'Dale con bolas de nieve a los demás. Si le das a quien va primero, vale doble.',
-  controles: { a: 'Lanzar (mantén para llegar más lejos)', b: 'Tirarse para esquivar' },
+  controles: { a: 'Lanzar; mantén para llegar más lejos', b: 'Tirarte de panza para esquivar' },
+  puntos: ['Cada bola que acierta vale 1 punto. Al que va primero, 2.', 'Llevas hasta 3 bolas y recuperas una por segundo.', 'Los muros de nieve te cubren.'],
   dato: 'En North Pole, Alaska, las calles tienen nombres navideños y los postes parecen bastones de caramelo.',
   segundos: 60, musica: 'azotea',
   crear(ctx) {

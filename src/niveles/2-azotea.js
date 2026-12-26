@@ -38,6 +38,9 @@ const TRINEO = [-2.6, -3.2], SANTA = [0.1, -3.1];
 
 export default {
   id: 'azotea', titulo: 'El de rojo', hora: '21:40',
+  ayuda: { titulo: 'El de rojo', meta: 'Junta las 5 piezas del trineo, repartidas por las azoteas, y vuelve con Santa.',
+    teclas: [['Moverte', 'W A S D'], ['Saltar', 'Espacio'], ['Correr', 'Shift'], ['Entregar las piezas', 'E'], ['Girar la cámara', 'Mouse']],
+    puntos: ['La flecha verde sobre tu cabeza señala la pieza más cercana.', 'Salta desde las franjas doradas del borde. Corriendo llegas más lejos.', 'Si te caes, te suben de nuevo y conservas tus piezas.'] },
   crear(ctx) {
     const { THREE, escena, camara, input, hud, audio, kit, estado } = ctx;
     const { caja, cilindro, esfera, colision, letrero, COLORES: C } = kit;

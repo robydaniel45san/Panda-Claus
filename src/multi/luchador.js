@@ -9,8 +9,8 @@ export const PANDAS = [
 ];
 
 const TECLADOS = [
-  { nombre: 'WASD + Espacio y E', x: ['KeyA', 'KeyD'], y: ['KeyS', 'KeyW'], a: ['Space'], b: ['KeyE'] },
-  { nombre: 'Flechas + Enter y Shift derecho', x: ['ArrowLeft', 'ArrowRight'], y: ['ArrowDown', 'ArrowUp'], a: ['Enter', 'NumpadEnter'], b: ['ShiftRight', 'Numpad0'] }
+  { nombre: 'WASD + Espacio y E', x: ['KeyA', 'KeyD'], y: ['KeyS', 'KeyW'], a: ['Space'], b: ['KeyE'], teclas: { mover: 'W A S D', a: 'Espacio', b: 'E' } },
+  { nombre: 'Flechas + Enter y Shift derecho', x: ['ArrowLeft', 'ArrowRight'], y: ['ArrowDown', 'ArrowUp'], a: ['Enter', 'NumpadEnter'], b: ['ShiftRight', 'Numpad0'], teclas: { mover: '← ↑ ↓ →', a: 'Enter', b: 'Shift der.' } }
 ];
 
 // Un dispositivo es medio teclado o un mando. leer() se llama una vez por cuadro.
@@ -21,10 +21,10 @@ export function crearDispositivos() {
   addEventListener('keydown', kd); addEventListener('keyup', ku); addEventListener('blur', limpiar);
   const s = (l, c) => l.some((k) => c.has(k));
   const tactil = matchMedia('(pointer: coarse)').matches;
-  const lista = TECLADOS.map((k, n) => ({ id: `teclado${n}`, nombre: tactil && !n ? 'Palanca y botones' : k.nombre, estado: null, leer() {
+  const lista = TECLADOS.map((k, n) => ({ id: `teclado${n}`, nombre: tactil && !n ? 'Palanca y botones' : k.nombre, teclas: k.teclas, estado: null, leer() {
     this.estado = { x: +abajo.has(k.x[1]) - +abajo.has(k.x[0]), y: +abajo.has(k.y[1]) - +abajo.has(k.y[0]), a: s(k.a, nuevas), b: s(k.b, nuevas), aSost: s(k.a, abajo), bSost: s(k.b, abajo) };
   } }));
-  for (let n = 0; n < 4; n++) lista.push({ id: `mando${n}`, nombre: `Mando ${n + 1}: palanca, A y X`, estado: null, leer() {
+  for (let n = 0; n < 4; n++) lista.push({ id: `mando${n}`, nombre: `Mando ${n + 1}: palanca, A y X`, teclas: { mover: 'Palanca', a: 'A', b: 'X' }, estado: null, leer() {
     const p = navigator.getGamepads?.()[n], z = (v) => (Math.abs(v ?? 0) > 0.2 ? v : 0), antes = this.estado;
     const a = !!p?.buttons[0]?.pressed, b = !!(p?.buttons[2]?.pressed || p?.buttons[1]?.pressed);
     this.estado = { x: z(p?.axes[0]), y: -z(p?.axes[1]), a: a && !antes?.aSost, b: b && !antes?.bSost, aSost: a, bSost: b };

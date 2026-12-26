@@ -17,6 +17,9 @@ const ZONAS = [
 export default {
   id: 'vuelo',
   titulo: 'Panda Claus',
+  ayuda: { titulo: 'Panda Claus', meta: 'Vuela por el mundo y entrega 20 regalos sin quedarte sin magia.',
+    teclas: [['Dirigir el trineo', 'W A S D'], ['Lanzar un regalo', 'Espacio'], ['Pirueta para esquivar', 'E']],
+    puntos: ['Apunta a las chimeneas con aro. Lanza cuando la mira se ponga verde.', 'Acertar seguido da racha y más magia.', 'Las estrellas también dan magia. Nubes, globos y cohetillos te la quitan: si se acaba, pierdes.'] },
   hora: '22:30',
   crear(ctx) {
     const { THREE: T, escena, camara, kit, hud, input, audio, estado } = ctx;
@@ -287,7 +290,7 @@ export default {
     const azul = kit.azar(77), objetivoCam = new T.Vector3(), mirarA = new T.Vector3(), cA = new T.Color();
     let z = 0, px = 0, py = 17, vx = 0, vy = 0, roll = 0, pitch = 0, magia = 1, invul = 0, racha = 0, espera = 0, pirueta = 0, zona = -1, enMar = false;
     let proxEstrella = 70, proxPeligro = 150, fase = 'vuelo', caida = 0, fijada = null, tVuelo = 0;
-    hud.objetivo(`Entrega ${META} regalos. Espacio: lanzar. E: pirueta para esquivar.`);
+    hud.objetivo(`Entrega ${META} regalos en las chimeneas con aro.`);
     hud.contador('regalos', `Regalos: ${estado.regalos} / ${META}`); hud.barra('magia', 'Magia', 1);
     camara.position.set(0, 26, -20);
     const tiempoCaida = (alto) => (3 + Math.sqrt(9 + 40 * Math.max(1, alto))) / 20;

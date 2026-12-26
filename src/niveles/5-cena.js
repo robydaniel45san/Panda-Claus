@@ -10,6 +10,9 @@ const SILLAS = { Abuelita: -2.7, Papá: -1.35, Panda: 0, Mamá: 1.35, Hermanita:
 export default {
   id: 'cena',
   titulo: 'La picana',
+  ayuda: { titulo: 'La picana', meta: 'Ya llegaste. Camina hasta la puerta de tu casa y toca.',
+    teclas: [['Moverte', 'W A S D'], ['Tocar y abrir', 'E'], ['Pasar los diálogos', 'Espacio']],
+    puntos: ['Aquí no hay reloj ni enemigos: es el final de la historia.', 'Cuando aparezca el aviso E, úsalo para seguir.'] },
   hora: '23:59',
 
   crear(ctx) {
@@ -487,6 +490,7 @@ export default {
     // ---------------------------------------------------------------- La historia
     const alarma = { on: false };
     async function historia() {
+      ctx.sinAyuda();
       // 1. La puerta
       hud.interaccion(null); hud.objetivo(null);
       jugador.activo = false; jugador.seguirCamara = false; cine = true; aspecto = 0;
@@ -739,7 +743,7 @@ export default {
     colocar(Mama, 0.05, 0, -2.2); colocar(Papa, -1.6, 0, -3.2); colocar(Abuelita, 1.6, 0, -3.2); colocar(Hermanita, 0.8, 0, -3);
     audio.musica('cena');
     hud.reloj('23:59');
-    hud.objetivo('Caminá hasta la puerta de tu casa');
+    hud.objetivo('Camina hasta la puerta de tu casa');
     let cerca = false;
 
     return {

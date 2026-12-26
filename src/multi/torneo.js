@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import './multi.css';
 import { Luchador, PANDAS, crearDispositivos } from './luchador.js';
 import { crearMapa, enMapa } from './mapa.js';
+import { cuerpo, nombreTecla, TORNEO } from '../core/ayuda.js';
 import { buscarSala, conectar, codigoNuevo } from './red.js';
 
 const modulos = import.meta.glob('./arenas/*.js');
@@ -30,7 +31,8 @@ export function crearTorneo({ abrir, salir }) {
   const limpiar = () => raiz.replaceChildren();
   function terminarTodo() { limpiar(); dispositivos.cerrar(); dispositivos = SIN_CONTROLES; red?.cerrar(); red = null; }
   const nombreDe = (i) => `${PANDAS[i].nombre}${red && puestos[i]?.tu ? ' (tú)' : ''}`;
-  const ESPERA_REGLAS = 12; // segundos, solo en línea
+  const comoJugar = (d) => ({ titulo: d.titulo, meta: d.regla, teclas: [...(d.quieto ? [] : [['Moverte', 'W A S D', 'mover']]), [d.controles.a, 'Espacio', 'a'], ...(d.controles.b ? [[d.controles.b, 'E', 'b']] : [])], puntos: d.puntos });
+  const ESPERA_REGLAS = 16; // segundos, solo en línea
   const algunoAprieta = (b = 'a') => dispositivos.lista.some((d) => d.estado?.[b]);
 
   // ---------- Sala ----------
@@ -44,7 +46,7 @@ export function crearTorneo({ abrir, salir }) {
     return PANDAS.map((_, i) => { const j = new Luchador(i, { humano: false, escena }); j.poner(-4.5 + i * 3, 0, 0, 0); return j; });
   }
   const sala = {
-    id: 'sala', titulo: 'Vuelta al Mundo',
+    id: 'sala', titulo: 'Vuelta al Mundo', ayuda: TORNEO,
     crear(ctx) {
       const { escena, kit, audio } = ctx, js = escenario(ctx);
       puestos = [];
@@ -74,7 +76,7 @@ export function crearTorneo({ abrir, salir }) {
   // ---------- Sala en línea ----------
   // codigo: la invitación con la que se abrió la página, si hay
   const salaEnLinea = (codigo = null) => ({
-    id: 'sala-en-linea', titulo: 'Jugar en línea',
+    id: 'sala-en-linea', titulo: 'Jugar en línea', ayuda: TORNEO,
     crear(ctx) {
       const { escena, kit, audio } = ctx, js = escenario(ctx);
       const caja = nodo('div', 'sala sala-red', raiz);
@@ -137,7 +139,7 @@ export function crearTorneo({ abrir, salir }) {
 
   // ---------- Mapamundi ----------
   const mapa = () => ({
-    id: 'mapa', titulo: arenas[parada].pais,
+    id: 'mapa', titulo: arenas[parada].pais, ayuda: TORNEO,
     crear(ctx) {
       const { escena, camara, kit, audio } = ctx, destino = arenas[parada];
       kit.noche(escena, { cerca: 60, lejos: 220 });
@@ -176,7 +178,7 @@ export function crearTorneo({ abrir, salir }) {
 
   // ---------- Arena ----------
   const partida = (def) => ({
-    id: def.id, titulo: def.titulo,
+    id: def.id, titulo: def.titulo, ayuda: comoJugar(def),
     crear(base) {
       const { escena, camara, kit, audio, hud } = base;
       // Si el tema del país todavía no existe en audio.js, suena uno que sí
@@ -212,10 +214,13 @@ export function crearTorneo({ abrir, salir }) {
 
       const reglas = nodo('div', 'reglas', raiz);
       nodo('h2', '', reglas, def.titulo); nodo('p', '', reglas, def.regla);
-      const cs = nodo('div', 'fila', reglas);
-      puestos.forEach((d, i) => { const f = nodo('div', 'puesto dentro', cs); f.style.setProperty('--c', PANDAS[i].color); nodo('strong', '', f, PANDAS[i].nombre); nodo('span', '', f, d.nombre); });
-      nodo('p', 'nota', reglas, `Primer botón: ${def.controles.a}.${def.controles.b ? `  Segundo botón: ${def.controles.b}.` : ''}`);
-      const pista = nodo('p', 'listo', reglas, 'Aprieta el primer botón para empezar'); let dicho = '';
+      // Los controles salen con las teclas de cada persona; en línea, con las tuyas
+      const personas = puestos.map((d, i) => ({ ...PANDAS[i], i, teclas: d.teclas, bot: d.bot, tu: d.tu })).filter((d) => !d.bot && (!red || d.tu));
+      cuerpo(reglas, comoJugar(def), personas.length ? personas : null);
+      const tecla = [...new Set(personas.map((d) => nombreTecla(d.teclas.a)[0]))].join(' o ') || 'el primer botón';
+      const cs = red ? nodo('div', 'fila', reglas) : null, listos = new Set(), vistos = [];
+      if (red) puestos.forEach((d, i) => { const f = nodo('div', 'puesto dentro', cs); f.style.setProperty('--c', PANDAS[i].color); nodo('strong', '', f, PANDAS[i].nombre); nodo('span', '', f, d.tu ? 'Tú' : d.bot ? 'Bot' : d.nombre); vistos[i] = nodo('em', '', f, ''); });
+      const pista = nodo('p', 'listo', reglas, `Aprieta ${tecla} para empezar`); let dicho = '';
       let tabla = null, cifras = [];
 
       function empezar() {
@@ -233,7 +238,7 @@ export function crearTorneo({ abrir, salir }) {
         audio.efecto('exito');
         const r = nodo('div', 'reglas', raiz); nodo('h2', '', r, tituloGanador(orden, def.pais));
         for (const { j, lugar } of orden) { const f = nodo('div', 'renglon', r); f.style.setProperty('--c', j.color); nodo('b', '', f, `${lugar + 1}.`); nodo('strong', '', f, j.nombre); nodo('span', '', f, `${j.puntos} ${j.puntos === 1 ? 'punto' : 'puntos'}`); nodo('em', '', f, `+${PREMIO[lugar]} chispas`); }
-        nodo('p', 'listo', r, 'Primer botón para seguir'); espera = 1.2;
+        nodo('p', 'listo', r, `Aprieta ${tecla} para seguir`); espera = 1.2;
       }
 
       return {
@@ -247,8 +252,10 @@ export function crearTorneo({ abrir, salir }) {
           nivel.update(dt, t, jugando);
           if (fase === 'reglas') {
             // En línea nadie puede dejar trabada la sala: las reglas pasan solas
-            if (red) { const s = `Empieza en ${Math.max(0, Math.ceil(ESPERA_REGLAS - t))} s. Primer botón para empezar ya`; if (s !== dicho) pista.textContent = dicho = s; }
-            if ((t > 0.6 && algunoAprieta()) || (red && t > ESPERA_REGLAS)) empezar();
+            if (red) { const s = `Empieza en ${Math.max(0, Math.ceil(ESPERA_REGLAS - t))} s. Aprieta ${tecla} si ya estás listo`; if (s !== dicho) pista.textContent = dicho = s; }
+            // En línea empieza cuando todos dicen que están listos, para que nadie le quite las reglas a otro
+            if (red && t > 0.6) puestos.forEach((d, i) => { if (!d.bot && d.estado?.a && !listos.has(i)) { listos.add(i); vistos[i].textContent = 'Listo'; audio.efecto('moneda'); } });
+            if (red ? t > ESPERA_REGLAS || puestos.every((d, i) => d.bot || listos.has(i)) : t > 0.6 && algunoAprieta()) empezar();
           }
           else if (fase === 'cuenta') {
             cuenta -= dt; const n = Math.ceil(cuenta);
@@ -287,7 +294,7 @@ export function crearTorneo({ abrir, salir }) {
       audio.musica('vuelo'); audio.efecto('exito');
       limpiar(); const r = nodo('div', 'tarjeta', raiz);
       nodo('strong', '', r, `${orden.filter((o) => !o.lugar).map((o) => PANDAS[o.j.i].nombre).join(' y ')}: Panda Claus de este año`);
-      nodo('span', '', r, 'La Navidad del mundo quedó a salvo. Primer botón para volver.'); marcador(raiz);
+      nodo('span', '', r, `La Navidad del mundo quedó a salvo. Aprieta ${nombreTecla((puestos.find((d) => d.tu) ?? puestos[0])?.teclas?.a ?? 'Espacio')[0]} para volver.`); marcador(raiz);
       let prox = 0, fin = false; const cs = Object.values(kit.COLORES).filter((c) => !['#161b22', '#22314d'].includes(c));
       return { update(dt, t) {
         dispositivos.leer(); js.forEach((j) => j.mover(dt, cajas));

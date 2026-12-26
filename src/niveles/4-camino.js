@@ -32,6 +32,9 @@ import { modelo, cargarInstancias } from '../modelos/modelos.js';
 export default {
   id: 'camino',
   titulo: 'Camino a casa',
+  ayuda: { titulo: 'Camino a casa', meta: 'Llega a casa a pie antes de las 23:59.',
+    teclas: [['Moverte', 'W A S D'], ['Correr', 'Shift'], ['Saltar', 'Espacio'], ['Girar la cámara', 'Mouse']],
+    puntos: ['En los cruces, espera la luz verde: los micros no frenan.', 'Pasa junto a los vecinos que te saludan. Cada uno te ayuda con algo.', 'Los charcos y los tropiezos te hacen más lento.'] },
   hora: '23:40',
   crear(ctx) {
     const { THREE, escena, camara, hud, audio, kit, estado } = ctx;

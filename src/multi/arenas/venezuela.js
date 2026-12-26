@@ -3,8 +3,9 @@ const RX = 15, RZ = 9, CONTROLES = 8;
 
 export default {
   id: 'venezuela', pais: 'Venezuela', titulo: 'La patinata', lugar: [-67, 10],
-  regla: 'Sigue los ocho controles en orden, da vueltas y recoge hallacas para impulsarte.',
-  controles: { a: 'Impulso (recarga 1,5 s)', b: 'Saltar' },
+  regla: 'Patina alrededor de la plaza y pasa por todos los arcos de globos.',
+  controles: { a: 'Impulso; se recarga en 1,5 s', b: 'Saltar' },
+  puntos: ['Pasa por los 8 arcos de globos en orden: 1 punto cada uno.', 'Quien completa primero la vuelta gana 2 puntos más.', 'Las hallacas te impulsan. Los charcos te hacen patinar.'],
   dato: 'En Caracas, las patinatas navideñas cierran calles para que la gente patine rumbo a las misas de aguinaldo.',
   segundos: 75, musica: 'gaita',
   crear(ctx) {

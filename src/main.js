@@ -11,6 +11,7 @@ import { crearHud } from './core/hud.js';
 import { crearPanda, crearSanta } from './core/personajes.js';
 import { Jugador } from './core/jugador.js';
 import { crearTorneo } from './multi/torneo.js';
+import { crearAyuda, PORTADA } from './core/ayuda.js';
 import { crearTactil } from './core/tactil.js';
 import './estilo.css';
 
@@ -40,15 +41,16 @@ function medir() {
 addEventListener('resize', medir); medir();
 
 const input = crearInput(lienzo), audio = crearAudio(), hud = crearHud(input, audio);
+const ayuda = crearAyuda();
 const nuevoEstado = () => ({ regalos: 0, piezas: 0, errores: 0 });
 let estado = nuevoEstado(), respaldo = { ...estado };
 const sinLibro = /[?&]nivel=/.test(location.search) && !/[?&]libro/.test(location.search); // ?nivel=N va directo al juego; ?nivel=N&libro muestra la página
-let nivel = null, escena = null, kit = null, indice = -1, t = 0, cambiando = false, pausa = false, red = null;
+let nivelAyuda = null, nivel = null, escena = null, kit = null, indice = -1, t = 0, cambiando = false, pausa = false, red = null;
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 const $ = (id) => document.getElementById(id);
 
 function liberar() {
-  nivel?.dispose?.(); nivel = null; hud.limpiar();
+  nivel?.dispose?.(); nivel = null; hud.limpiar(); ayuda.poner(null);
   escena?.traverse((o) => {
     o.geometry?.dispose();
     for (const m of [o.material].flat()) if (m && !m.userData.compartido) { m.map?.dispose(); m.emissiveMap?.dispose(); m.dispose(); }
@@ -94,14 +96,14 @@ async function abrir(def, { etiqueta = '', seguir, reintento = false, breve = fa
   const una = (f) => (...a) => { if (!cerrado) { cerrado = true; f(...a); } };
   const ctx = {
     THREE, escena, camara, input, hud, audio, kit, estado, Jugador, crearPanda, crearSanta,
-    completar: una(seguir),
+    completar: una(seguir), sinAyuda: () => ayuda.poner(null),
     fallar: una((motivo) => {
       estado.errores++; respaldo.errores++; audio.efecto('error');
       $('motivo').textContent = motivo ?? 'Esta vez no salió.';
       $('fallo').classList.remove('oculto'); input.bloqueado = true; $('reintentar').focus();
     })
   };
-  red = enLinea;
+  red = enLinea; nivelAyuda = def.ayuda ?? null;
   nivel = red ? red.sembrar(() => def.crear(ctx)) : def.crear(ctx);
   pase.scene = escena;
   await espera(reintento || breve ? 500 : 1700);
@@ -113,6 +115,7 @@ async function abrir(def, { etiqueta = '', seguir, reintento = false, breve = fa
   }
   $('capitulo').classList.add('oculto');
   hud.cortina(false); cambiando = false;
+  ayuda.poner(def.ayuda); if (pagina) ayuda.abrir(); // la primera vez que entras a un capítulo se abre sola
 }
 
 function mostrarPortada() { $('portada').classList.remove('oculto'); $('jugar').focus(); portada(); }
@@ -143,6 +146,8 @@ $('viajar').addEventListener('click', () => { if (cambiando) return; audio.arran
 $('en-linea').addEventListener('click', () => { if (cambiando) return; audio.arrancar(); indice = EN_MULTI; torneo.enLinea(); });
 $('reintentar').addEventListener('click', () => cargar(indice, true));
 $('seguir').addEventListener('click', () => alternarPausa());
+$('como').addEventListener('click', () => ayuda.abrir(PORTADA));
+$('como-pausa').addEventListener('click', () => ayuda.abrir(nivelAyuda ?? PORTADA));
 $('salir').addEventListener('click', () => { pausa = false; volverAPortada(); });
 function alternarPausa() { if (indice < 0 || cambiando || !$('fallo').classList.contains('oculto')) return; pausa = !pausa; $('pausa').querySelector('h2').textContent = red ? 'La partida sigue' : 'En pausa'; $('pausa').classList.toggle('oculto', !pausa); if (pausa) $('seguir').focus(); }
 addEventListener('keydown', (e) => {
@@ -154,7 +159,7 @@ addEventListener('pointerdown', () => audio.arrancar(), { once: true });
 
 function paso(dt) {
   input.antes();
-  if (nivel && !pausa) { t += dt; hud.actualizar(dt); nivel?.update(dt, t); kit?.actualizar(dt); }
+  if (nivel && !pausa && !ayuda.abierta) { t += dt; hud.actualizar(dt); nivel?.update(dt, t); kit?.actualizar(dt); }
   input.despues();
 }
 // En línea los pasos llegan de la red, siempre de 1/60, y la pausa no detiene a los demás

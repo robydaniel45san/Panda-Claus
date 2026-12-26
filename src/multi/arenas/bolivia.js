@@ -1,8 +1,9 @@
 // Fiesta navideña cruceña y carrera del palo encebado.
 export default {
   id: 'bolivia', pais: 'Bolivia', titulo: 'El palo encebado', lugar: [-63, -18],
-  regla: 'Apreta A cuando el marcador esté en verde; B te pone ceniza en las manos.',
-  controles: { a: 'Trepar al ritmo', b: 'Agarrar ceniza' },
+  regla: 'Trepa el palo engrasado al ritmo y llega al regalo de la punta.',
+  controles: { a: 'Trepar', b: 'Ponerte ceniza en las manos' }, quieto: true,
+  puntos: ['Aprieta cuando la raya clara cruza la franja verde. Fuera de ella, resbalas.', 'Con ceniza, tus 3 siguientes trepadas suben más, pero te detiene un momento.', 'Cada 3 metros vale 1 punto. Llegar a la punta, 5, y empiezas otra vez.'],
   dato: 'El cuñapé y el somó son sabores muy queridos del oriente boliviano.',
   segundos: 70, musica: 'camino',
   crear(ctx) {

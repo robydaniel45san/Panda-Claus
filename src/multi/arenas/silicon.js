@@ -2,7 +2,8 @@
 export default {
   id: 'silicon', pais: 'Silicon Valley', titulo: 'Deploy de viernes', lugar: [-122, 37],
   regla: 'Junta cubos de código y llévalos o lánzalos a PRODUCCIÓN. ¡Ojo con los bugs!',
-  controles: { a: 'Lanzar cubo', b: 'Empujón' },
+  controles: { a: 'Lanzar un cubo', b: 'Empujar: el rival pierde su carga' },
+  puntos: ['Cubo verde, 1 punto. Cubo dorado, 3, pero pesa y te frena.', 'Cargas hasta 3 cubos. Entra a la plataforma verde para entregarlos.', 'Los bugs rojos te hacen perder la carga. PRODUCCIÓN a veces cambia de lugar.'],
   dato: 'Silicon Valley debe su nombre al silicio usado para fabricar semiconductores.',
   segundos: 70, musica: 'tech',
   crear(ctx) {

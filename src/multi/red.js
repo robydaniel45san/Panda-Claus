@@ -14,7 +14,7 @@ export async function buscarSala(no = '') { const r = await fetch(`/sala/rapida?
 export function conectar(codigo, modo, { alCambiar, alEmpezar, alCaer }) {
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/sala/${codigo}${modo ? `?${modo}` : ''}`);
   const locales = crearDispositivos();
-  const puestos = [0, 1, 2, 3].map((i) => ({ i, bot: true, tu: false, nombre: 'En línea', estado: vacio() }));
+  const puestos = [0, 1, 2, 3].map((i) => ({ i, bot: true, tu: false, nombre: 'En línea', teclas: locales.lista[0].teclas, estado: vacio() }));
   let cola = [], abierta = false, n = 0, corriendo = false, buscando = null, acum = 0, tic = 0, semilla = 0, ultimo = '', toque = 0, proximo = 0, pasoActual = null, muestras = new Map(), ajustes = [], cerrada = false;
   function vacio() { return { x: 0, y: 0, a: false, b: false, aSost: false, bSost: false }; }
   const mandar = (o) => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); };

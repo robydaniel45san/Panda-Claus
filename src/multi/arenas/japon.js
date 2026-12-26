@@ -2,7 +2,8 @@
 export default {
   id: 'japon', pais: 'Japón', titulo: 'Daruma-san ga koronda', lugar: [139, 36],
   regla: 'Avanza cuando Daruma canta; si te pilla moviéndote, vuelves al inicio.',
-  controles: { a: 'Saltar', b: 'Empujón corto' },
+  controles: { a: 'Saltar', b: 'Empujar al que está cerca' },
+  puntos: ['Avanza solo mientras Daruma está de espaldas.', 'Cuando se da vuelta, suelta todo. Si te mueves, vuelves al inicio.', 'Cada cuarto de calle vale 1 punto. Llegar al pastel, 5.'],
   dato: 'En Japón, las iluminaciones de invierno llenan de luz azul y blanca las noches frías.',
   segundos: 70, musica: 'matsuri',
   crear(ctx) {

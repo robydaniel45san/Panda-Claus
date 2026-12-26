@@ -2,7 +2,8 @@
 export default {
   id: 'mexico', pais: 'México', titulo: 'La piñata', lugar: [-99, 19],
   regla: 'Acércate y pega a la piñata; recoge lo que cae cuando se rompe.',
-  controles: { a: 'Saltar', b: 'Pegar con el palo' },
+  controles: { a: 'Saltar', b: 'Pegarle a la piñata' },
+  puntos: ['Cada golpe de cerca vale 1 punto.', 'A los 8 golpes entre todos, la piñata se rompe y caen dulces.', 'Dulce común, 1 punto. Dulce que brilla, 3. ¡Desaparecen rápido!'],
   dato: 'Las piñatas de estrella de siete picos son una tradición de las posadas mexicanas.',
   segundos: 60, musica: 'posada',
   crear(ctx) {
