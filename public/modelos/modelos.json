@@ -1,0 +1,35 @@
+{
+  "trineo": {
+    "archivo": "trineo.glb",
+    "listo": true,
+    "giro": 180,
+    "ajuste": [
+      0,
+      0,
+      0
+    ],
+    "asiento": 0.72,
+    "luz": 0.12
+  },
+  "casa": {
+    "archivo": "casa.glb",
+    "listo": true,
+    "giro": 270,
+    "ajuste": [
+      0,
+      0,
+      0
+    ],
+    "luz": 0.55
+  },
+  "micro": {
+    "archivo": "micro.glb",
+    "listo": true,
+    "giro": 0,
+    "ajuste": [
+      0,
+      0,
+      0
+    ]
+  }
+}

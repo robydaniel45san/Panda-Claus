@@ -1,0 +1,299 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+export const COLORES = {
+  verde: '#2ee87a', rojo: '#d92f3a', blanco: '#f5f5f2', oscuro: '#161b22', gris: '#64717f',
+  madera: '#c08a55', dorado: '#ffc53d', piel: '#e8b48c', cielo: '#22314d', rosa: '#f08fb8', azul: '#2f6fe0'
+};
+
+export function azar(semilla = 1) {
+  let a = semilla >>> 0 || 1;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Cada nivel tiene su propio kit: así sus materiales y partículas mueren con él.
+export function crearKit() {
+  const materiales = new Map();
+  const texturas = new Map();
+  const vivos = new Set();
+
+  function mat(color, { emisivo = null, intensidad = 1, rugosidad = 0.85 } = {}) {
+    const clave = `${color}|${emisivo}|${intensidad}|${rugosidad}`;
+    if (!materiales.has(clave)) {
+      const m = new THREE.MeshStandardMaterial({ color, roughness: rugosidad });
+      if (emisivo) { m.emissive = new THREE.Color(emisivo); m.emissiveIntensity = intensidad; }
+      materiales.set(clave, m);
+    }
+    return materiales.get(clave);
+  }
+
+  function malla(geo, color, opc = {}) {
+    const m = new THREE.Mesh(geo, mat(color, opc));
+    m.position.set(opc.x ?? 0, opc.y ?? 0, opc.z ?? 0);
+    m.castShadow = opc.sombra ?? !opc.emisivo;
+    m.receiveShadow = true;
+    return m;
+  }
+
+  function caja(w, h, d, color, opc = {}) {
+    return malla(new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0), color, opc);
+  }
+  function cilindro(r, h, color, opc = {}) {
+    return malla(new THREE.CylinderGeometry(r, r, h, 16).translate(0, h / 2, 0), color, opc);
+  }
+  function esfera(r, color, opc = {}) {
+    return malla(new THREE.SphereGeometry(r, 16, 12), color, opc);
+  }
+
+  function colision(x, y, z, w, h, d) {
+    return new THREE.Box3(new THREE.Vector3(x - w / 2, y, z - d / 2), new THREE.Vector3(x + w / 2, y + h, z + d / 2));
+  }
+  function colisionDe(obj) { obj.updateWorldMatrix(true, true); return new THREE.Box3().setFromObject(obj); }
+
+  function fusionar(grupo) {
+    grupo.updateMatrixWorld(true);
+    const inversa = grupo.matrixWorld.clone().invert();
+    const lotes = new Map();
+    const quitar = [];
+    grupo.traverse((o) => {
+      if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material)) return;
+      const clave = `${o.material.uuid}|${o.castShadow}`;
+      if (!lotes.has(clave)) lotes.set(clave, { material: o.material, sombra: o.castShadow, geos: [] });
+      let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      for (const n of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(n)) g.deleteAttribute(n);
+      g.applyMatrix4(inversa.clone().multiply(o.matrixWorld));
+      lotes.get(clave).geos.push(g);
+      quitar.push(o);
+    });
+    for (const o of quitar) { o.removeFromParent(); o.geometry.dispose(); }
+    for (const l of lotes.values()) {
+      const m = new THREE.Mesh(mergeGeometries(l.geos), l.material);
+      m.castShadow = l.sombra; m.receiveShadow = true;
+      grupo.add(m);
+    }
+    return grupo;
+  }
+
+  const g = (...hijos) => { const x = new THREE.Group(); if (hijos.length) x.add(...hijos); return x; };
+
+  function regalo(color = COLORES.rojo, cinta = COLORES.dorado, tam = 0.6) {
+    const t = tam;
+    return fusionar(g(
+      caja(t, t * 0.8, t, color), caja(t * 1.08, t * 0.18, t * 1.08, color, { y: t * 0.72 }),
+      caja(t * 0.2, t * 0.92, t * 1.1, cinta), caja(t * 1.1, t * 0.92, t * 0.2, cinta),
+      caja(t * 0.34, t * 0.2, t * 0.2, cinta, { x: -t * 0.2, y: t * 0.9 }),
+      caja(t * 0.34, t * 0.2, t * 0.2, cinta, { x: t * 0.2, y: t * 0.9 })
+    ));
+  }
+
+  function arbolNavidad(altura = 3) {
+    const a = altura, x = g(caja(a * 0.12, a * 0.18, a * 0.12, '#6b4226'));
+    const pisos = 5, luces = [COLORES.rojo, COLORES.dorado, '#4db4ff', COLORES.rosa];
+    for (let i = 0; i < pisos; i++) {
+      const w = a * 0.62 * (1 - i / (pisos + 0.4)), y = a * (0.16 + i * 0.15);
+      x.add(caja(w, a * 0.15, w, i % 2 ? '#1c7a45' : '#1f8a4e', { y }));
+      for (let k = 0; k < 8; k++) {
+        const ang = (k / 8) * Math.PI * 2 + i, s = a * 0.035;
+        const cx = Math.max(-1, Math.min(1, Math.cos(ang) * 1.42)) * w / 2, cz = Math.max(-1, Math.min(1, Math.sin(ang) * 1.42)) * w / 2;
+        const c = luces[(k + i) % 4];
+        x.add(caja(s, s, s, c, { x: cx, y: y + a * 0.03, z: cz, emisivo: c, intensidad: 1.6 }));
+      }
+    }
+    const e = { emisivo: COLORES.dorado, intensidad: 2 };
+    x.add(caja(a * 0.12, a * 0.04, a * 0.04, COLORES.dorado, { y: a * 0.95, ...e }), caja(a * 0.04, a * 0.12, a * 0.04, COLORES.dorado, { y: a * 0.91, ...e }));
+    return fusionar(x);
+  }
+
+  function palmera(altura = 5) {
+    const x = g(), n = 6;
+    for (let i = 0; i < n; i++) x.add(caja(0.34 - i * 0.02, altura / n + 0.02, 0.34 - i * 0.02, i % 2 ? '#8a6844' : '#7a5a3a', { x: Math.sin(i * 0.35) * 0.14, y: (i * altura) / n }));
+    for (let k = 0; k < 8; k++) {
+      const hoja = g(), c = k % 2 ? '#2f9e56' : '#27874a';
+      hoja.add(caja(0.34, 0.1, 1.1, c, { z: 0.55 }), caja(0.3, 0.1, 0.8, c, { z: 1.4, y: -0.22 }), caja(0.2, 0.1, 0.5, c, { z: 1.95, y: -0.55 }));
+      hoja.rotation.y = (k / 8) * Math.PI * 2;
+      hoja.position.set(0.14, altura, 0);
+      x.add(hoja);
+    }
+    x.add(caja(0.2, 0.2, 0.2, '#6b4226', { x: 0.3, y: altura - 0.25 }), caja(0.2, 0.2, 0.2, '#6b4226', { x: -0.05, y: altura - 0.25, z: 0.2 }));
+    return fusionar(x);
+  }
+
+  // Toborochi: el árbol panzón de flores rosadas, símbolo de Santa Cruz.
+  function toborochi(altura = 5) {
+    const a = altura, r = azar(Math.round(a * 100)), x = g(
+      caja(a * 0.13, a * 0.12, a * 0.13, '#8d9a6b'), caja(a * 0.22, a * 0.26, a * 0.22, '#98a676', { y: a * 0.1 }),
+      caja(a * 0.13, a * 0.2, a * 0.13, '#8d9a6b', { y: a * 0.36 }));
+    for (let k = 0; k < 13; k++) {
+      const s = a * (0.16 + r() * 0.14), ang = r() * 6.28, d = a * r() * 0.3;
+      x.add(caja(s, s * 0.7, s, k % 4 === 0 ? '#fbd0e2' : k % 3 ? COLORES.rosa : '#e06a9f', { x: Math.cos(ang) * d, y: a * (0.55 + r() * 0.25), z: Math.sin(ang) * d }));
+    }
+    return fusionar(x);
+  }
+
+  function lienzo(w, h, pintar) {
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    pintar(c.getContext('2d'), w, h);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+
+  function edificio(w, h, d, { color = '#4a5563', luz = '#ffd98a', semilla = 1 } = {}) {
+    const clave = `v${semilla % 6}`;
+    if (!texturas.has(clave)) {
+      const r = azar((semilla % 6) + 11);
+      const t = lienzo(128, 128, (c) => {
+        c.fillStyle = '#000'; c.fillRect(0, 0, 128, 128);
+        for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) {
+          const v = r(); c.fillStyle = v < 0.42 ? '#fff' : v < 0.55 ? '#777' : '#0b0b0b';
+          c.fillRect(i * 16 + 4, j * 16 + 4, 8, 9);
+        }
+      });
+      t.magFilter = THREE.NearestFilter;
+      texturas.set(clave, t);
+    }
+    const lado = (ancho) => {
+      const k = `${clave}|${color}|${luz}|${Math.round(ancho)}|${Math.round(h)}`;
+      if (!materiales.has(k)) {
+        const t = texturas.get(clave).clone();
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.repeat.set(Math.max(1, Math.round(ancho / 1.6)) / 8, Math.max(1, Math.round(h / 2)) / 8);
+        materiales.set(k, new THREE.MeshStandardMaterial({ color, roughness: 0.9, emissive: luz, emissiveMap: t, emissiveIntensity: 0.9 }));
+      }
+      return materiales.get(k);
+    };
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0), [lado(d), lado(d), mat(color), mat(color), lado(w), lado(w)]);
+    m.castShadow = m.receiveShadow = true;
+    return g(m, caja(w + 0.3, 0.35, d + 0.3, color, { y: h }));
+  }
+
+  function guirnalda(p1, p2, n = 12) {
+    const a = new THREE.Vector3(...p1), b = new THREE.Vector3(...p2), x = g();
+    const cs = [COLORES.rojo, COLORES.verde, COLORES.dorado, '#4db4ff'], cae = a.distanceTo(b) * 0.1;
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, p = a.clone().lerp(b, t);
+      p.y -= Math.sin(t * Math.PI) * cae;
+      x.add(caja(0.13, 0.17, 0.13, cs[i % 4], { x: p.x, y: p.y - 0.17, z: p.z, emisivo: cs[i % 4], intensidad: 2 }));
+    }
+    return fusionar(x);
+  }
+
+  function letrero(texto, { ancho = 3, alto = 1, color = '#2ee87a', fondo = '#161b22', brillo = 1 } = {}) {
+    const px = 128, t = lienzo(Math.round(ancho * px), Math.round(alto * px), (c, w, h) => {
+      if (fondo) { c.fillStyle = fondo; c.fillRect(0, 0, w, h); }
+      const lineas = String(texto).split('\n');
+      let tam = (h / lineas.length) * 0.72;
+      const fuente = (s) => `700 ${s}px "Cascadia Mono", Consolas, monospace`;
+      c.font = fuente(tam);
+      const mayor = Math.max(...lineas.map((l) => c.measureText(l).width));
+      if (mayor > w * 0.9) { tam *= (w * 0.9) / mayor; c.font = fuente(tam); }
+      c.fillStyle = color; c.textAlign = 'center'; c.textBaseline = 'middle';
+      lineas.forEach((l, i) => c.fillText(l, w / 2, (h * (i + 0.5)) / lineas.length));
+    });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(ancho, alto).translate(0, alto / 2, 0),
+      new THREE.MeshStandardMaterial({ map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: brillo, roughness: 0.8, transparent: !fondo, side: THREE.DoubleSide }));
+    return m;
+  }
+
+  function trineo() {
+    const R = '#b3202c', D = COLORES.dorado, x = g(
+      caja(1.5, 0.2, 2.4, R, { y: 0.45 }), caja(0.14, 0.6, 2.2, R, { x: -0.72, y: 0.6 }), caja(0.14, 0.6, 2.2, R, { x: 0.72, y: 0.6 }),
+      caja(0.18, 0.12, 2.3, D, { x: -0.72, y: 1.2 }), caja(0.18, 0.12, 2.3, D, { x: 0.72, y: 1.2 }),
+      caja(1.5, 1.1, 0.16, R, { y: 0.6, z: -1.15 }), caja(1.6, 0.14, 0.22, D, { y: 1.7, z: -1.15 }),
+      caja(1.5, 0.7, 0.16, R, { y: 0.6, z: 1.15 }), caja(1.3, 0.3, 0.6, '#6b4226', { y: 0.65, z: -0.3 }));
+    for (const s of [-0.62, 0.62]) x.add(
+      caja(0.12, 0.12, 2.9, D, { x: s, y: 0.05, z: 0 }), caja(0.12, 0.42, 0.12, D, { x: s, y: 0.1, z: -0.8 }), caja(0.12, 0.42, 0.12, D, { x: s, y: 0.1, z: 0.8 }),
+      caja(0.12, 0.4, 0.12, D, { x: s, y: 0.1, z: 1.5 }), caja(0.12, 0.12, 0.3, D, { x: s, y: 0.45, z: 1.4 }));
+    return fusionar(x);
+  }
+
+  function paraba(color = '#2b5fe3') {
+    const x = g(), cuerpo = fusionar(g(
+      caja(0.34, 0.36, 0.8, color), caja(0.3, 0.34, 0.34, color, { y: 0.22, z: 0.5 }), caja(0.32, 0.12, 0.06, COLORES.dorado, { y: 0.28, z: 0.66 }),
+      caja(0.14, 0.2, 0.2, COLORES.oscuro, { y: 0.2, z: 0.75 }), caja(0.24, 0.1, 0.9, color, { y: 0.1, z: -0.8 }), caja(0.26, 0.08, 0.7, COLORES.dorado, { y: -0.04, z: 0 }),
+      caja(0.36, 0.07, 0.07, COLORES.blanco, { y: 0.42, z: 0.55 })));
+    x.add(cuerpo);
+    const alas = [-1, 1].map((s) => {
+      const ala = g(caja(0.8, 0.07, 0.5, color, { x: s * 0.4 }), caja(0.5, 0.06, 0.34, COLORES.dorado, { x: s * 1.0, z: -0.06 }));
+      ala.position.set(s * 0.16, 0.28, 0.05);
+      x.add(ala);
+      return ala;
+    });
+    x.userData.alas = (t) => { const v = Math.sin(t * 11) * 0.65; alas[0].rotation.z = -v; alas[1].rotation.z = v; };
+    return x;
+  }
+
+  function noche(escena, { arriba = '#0b1330', abajo = '#3b3f78', niebla = '#1f2750', cerca = 40, lejos = 170, estrellas = 500, luna = true } = {}) {
+    escena.fog = new THREE.Fog(niebla, cerca, lejos);
+    const cielo = new THREE.Mesh(new THREE.SphereGeometry(400, 24, 16), new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false, fog: false,
+      uniforms: { a: { value: new THREE.Color(arriba) }, b: { value: new THREE.Color(abajo) } },
+      vertexShader: 'varying vec3 p; void main(){ p = position; vec4 q = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position,1.0); gl_Position = q.xyww; }',
+      fragmentShader: 'uniform vec3 a; uniform vec3 b; varying vec3 p; void main(){ float h = clamp(normalize(p).y*1.6+0.15,0.0,1.0); gl_FragColor = vec4(mix(b,a,h),1.0); }'
+    }));
+    cielo.frustumCulled = false; cielo.renderOrder = -10;
+    escena.add(cielo);
+    const r = azar(7), pos = [];
+    for (let i = 0; i < estrellas; i++) {
+      const u = r() * 6.283, v = 0.08 + r() * 0.9, c = Math.sqrt(1 - v * v);
+      pos.push(Math.cos(u) * c * 350, v * 350, Math.sin(u) * c * 350);
+    }
+    const lejano = new THREE.Group();
+    const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    lejano.add(new THREE.Points(geo, new THREE.PointsMaterial({ color: '#dfe8ff', size: 2, sizeAttenuation: false, fog: false })));
+    if (luna) {
+      const l = g(), ml = new THREE.MeshBasicMaterial({ color: '#fff1c4', fog: false });
+      for (const [w, h] of [[26, 18], [18, 26], [22, 22]]) l.add(new THREE.Mesh(new THREE.BoxGeometry(w, h, 2), ml));
+      l.position.set(-130, 150, -270); l.lookAt(0, 0, 0);
+      lejano.add(l);
+    }
+    // El cielo acompaña a la cámara para que nunca se le vea el borde.
+    lejano.children[0].onBeforeRender = (_, __, cam) => lejano.position.setFromMatrixPosition(cam.matrixWorld);
+    lejano.traverse((o) => { o.frustumCulled = false; });
+    escena.add(lejano);
+    escena.add(new THREE.HemisphereLight('#9db4ff', '#4a3b52', 1.5));
+    const sol = new THREE.DirectionalLight('#cfdcff', 2.0);
+    sol.position.set(-18, 34, 16);
+    sol.castShadow = true;
+    sol.shadow.mapSize.set(2048, 2048);
+    Object.assign(sol.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32, near: 1, far: 110 });
+    sol.shadow.bias = -0.0006; sol.shadow.normalBias = 0.04;
+    escena.add(sol, sol.target);
+    return { sol };
+  }
+
+  const geoP = new THREE.BoxGeometry(0.14, 0.14, 0.14), aux = new THREE.Object3D();
+  function estallido(escena, pos, color = COLORES.dorado, n = 24, fuerza = 5) {
+    const m = new THREE.InstancedMesh(geoP, mat(color, { emisivo: color, intensidad: 1.5 }), n);
+    m.frustumCulled = false;
+    const o = pos.isVector3 ? pos : new THREE.Vector3(...pos);
+    const ps = Array.from({ length: n }, () => {
+      const u = Math.random() * 6.283, v = Math.random() * 2 - 1, c = Math.sqrt(1 - v * v), f = fuerza * (0.5 + Math.random());
+      return { x: o.x, y: o.y, z: o.z, vx: Math.cos(u) * c * f, vy: v * f + fuerza * 0.5, vz: Math.sin(u) * c * f };
+    });
+    escena.add(m);
+    vivos.add({ m, ps, t: 0 });
+  }
+
+  function actualizar(dt) {
+    for (const e of vivos) {
+      e.t += dt;
+      const s = Math.max(0.001, 1 - e.t / 1.1);
+      e.ps.forEach((p, i) => {
+        p.vy -= 11 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+        aux.position.set(p.x, p.y, p.z); aux.rotation.set(e.t * 5 + i, e.t * 4, 0); aux.scale.setScalar(s); aux.updateMatrix();
+        e.m.setMatrixAt(i, aux.matrix);
+      });
+      e.m.instanceMatrix.needsUpdate = true;
+      if (e.t > 1.1) { e.m.removeFromParent(); e.m.dispose(); vivos.delete(e); }
+    }
+  }
+
+  return { COLORES, azar, mat, caja, cilindro, esfera, colision, colisionDe, fusionar, regalo, arbolNavidad, palmera, toborochi, edificio, guirnalda, letrero, trineo, paraba, noche, estallido, actualizar };
+}

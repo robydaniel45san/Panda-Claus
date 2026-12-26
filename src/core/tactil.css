@@ -1,0 +1,14 @@
+#tactil { position: fixed; inset: auto 0 0; height: 0; z-index: 1; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#portada:not(.oculto) ~ #tactil, body:has(#portada:not(.oculto)) #tactil, body:has(#libro) #tactil, body:has(.sala-red) #tactil { display: none; }
+.palanca, .pulsables { position: absolute; bottom: max(22px, env(safe-area-inset-bottom)); touch-action: none; }
+.palanca { left: 22px; width: 128px; height: 128px; border-radius: 50%; background: rgb(11 15 23 / .45); box-shadow: inset 0 0 0 2px rgb(245 245 242 / .35); }
+.palanca i { position: absolute; inset: 38px; border-radius: 50%; background: rgb(245 245 242 / .75); }
+.pulsables { right: 22px; display: flex; align-items: flex-end; gap: 14px; }
+.pulsables button { width: 70px; height: 70px; padding: 0; border-radius: 50%; background: rgb(255 197 61 / .8); color: #161b22; font-size: 20px; font-weight: 800; line-height: 1.1; touch-action: none; }
+.pulsables button:last-child { width: 96px; height: 96px; font-size: 15px; background: rgb(46 232 122 / .85); }
+.pulsables button.abajo { transform: scale(.92); }
+.con-tactil .marcador { bottom: auto; top: 58px; }
+.con-tactil .dialogo { bottom: 170px; }
+.con-tactil .reglas { top: 10px; transform: translateX(-50%); }
+.con-tactil .portada-teclas { display: none; }
+@media (max-width: 720px) and (min-height: 461px) { .con-tactil .marcador { top: 76px; width: max-content; } }

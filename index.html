@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Panda Claus: Guardia de Nochebuena</title>
+  <meta name="description" content="Un panda de guardia, un Santa caído en la azotea y una promesa: llegar a casa antes de las doce. Juego navideño 3D hecho en Santa Cruz, Bolivia.">
+  <meta name="author" content="Corporación Pandas Dev, www.corporacionpandasdev.tech">
+  <meta property="og:title" content="Panda Claus: Guardia de Nochebuena">
+  <meta property="og:description" content="Salva la Navidad y llega a cenar. Juega la historia o compite con hasta 4 personas en 6 minijuegos.">
+  <meta name="theme-color" content="#0b0f17">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'><path fill='%232ee87a' d='M0 1h3v3H0zM9 1h3v3H9z'/><path fill='%23f5f5f2' d='M1 3h10v7H1z'/><path fill='%23161b22' d='M2 5h3v2H2zM7 5h3v2H7zM5 8h2v1H5z'/></svg>">
+</head>
+<body>
+  <canvas id="juego" aria-label="Escena del juego"></canvas>
+  <div id="portada" class="pantalla oculto">
+    <div class="portada-cabecera">
+      <div class="portada-sello"><span class="sello-icono" aria-hidden="true">✳</span><span><strong>Corporación Panda</strong><small>Departamento de guardias imposibles</small></span></div>
+      <div class="portada-lugar"><span>Santa Cruz de la Sierra</span><strong>24 DIC <i>·</i> 38 °C</strong></div>
+    </div>
+    <main class="portada-contenido">
+      <div class="portada-antetitulo"><span></span> aventura navideña en 3D <b>01 — 05</b></div>
+      <h1>Panda <span>Claus</span></h1>
+      <p class="portada-resumen">La oficina está vacía. Producción se cayó. Y en casa dejaron un plato servido.</p>
+      <div class="portada-reloj"><strong>23:59</strong><span>Una hora para salvar la Navidad.<br>Una noche para volver a casa.</span></div>
+      <div class="botones portada-botones">
+        <button id="jugar">Empezar la guardia <span aria-hidden="true">→</span></button>
+        <button id="viajar" class="segundo">Vuelta al Mundo <small>1 a 4 en esta pantalla</small></button>
+        <button id="en-linea" class="segundo">Jugar en línea <small>hasta 4 pantallas</small></button>
+      </div>
+      <div class="teclas portada-teclas" aria-label="Controles">
+        <span><kbd>WASD</kbd>mover</span><span><kbd>Espacio</kbd>saltar</span><span><kbd>Shift</kbd>correr</span><span><kbd>E</kbd>usar</span><span><kbd>M</kbd>sonido</span>
+      </div>
+    </main>
+    <div class="portada-pie"><span>CREADO POR <a href="https://www.corporacionpandasdev.tech" target="_blank" rel="noopener">CORPORACIÓN PANDAS DEV</a></span><span>GUARDIA NOCTURNA <i>✦</i> TURNO 03</span></div>
+  </div>
+  <div id="multi"></div>
+  <div id="hud"></div>
+  <div id="capitulo" class="pantalla oculto"><div></div><div></div></div>
+  <div id="fallo" class="pantalla oculto"><h2>Otra vez</h2><p id="motivo"></p><button id="reintentar">Reintentar</button></div>
+  <div id="pausa" class="pantalla oculto"><h2>En pausa</h2><div class="botones"><button id="seguir">Seguir</button><button id="salir" class="segundo">Volver a la portada</button></div></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

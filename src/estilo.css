@@ -1,0 +1,117 @@
+:root { --verde: #2ee87a; --rojo: #d92f3a; --claro: #f5f5f2; --oscuro: #161b22; --dorado: #ffc53d; --panel: rgb(16 20 27 / .88); }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0f17; color: var(--claro); font: 500 17px/1.45 "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace; }
+#juego { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#juego:active { cursor: grabbing; }
+.oculto { display: none !important; }
+
+#hud { position: fixed; inset: 0; pointer-events: none; }
+.izq { position: absolute; left: 24px; top: 20px; display: grid; gap: 10px; justify-items: start; max-width: min(440px, 60vw); }
+.objetivo { background: var(--panel); padding: 10px 14px; border: 2px solid var(--verde); }
+.fichas { display: grid; gap: 8px; justify-items: start; }
+.ficha { background: var(--panel); padding: 6px 12px; font-size: 15px; font-variant-numeric: tabular-nums; }
+.riel { width: 190px; height: 10px; margin-top: 5px; background: #2b3440; }
+.relleno { height: 100%; background: var(--verde); transform-origin: left; }
+.baja .relleno { background: #ff5a64; }
+.reloj { position: absolute; right: 24px; top: 20px; background: var(--panel); padding: 6px 16px; font-size: 30px; font-weight: 700; color: var(--dorado); font-variant-numeric: tabular-nums; }
+.aviso { position: absolute; left: 50%; top: 21%; transform: translate(-50%, 8px); max-width: 80vw; text-align: center; font-size: 26px; font-weight: 700; text-shadow: 0 2px 0 #000, 0 0 14px rgb(0 0 0 / .8); opacity: 0; transition: opacity .2s, transform .2s; }
+.aviso.ver { opacity: 1; transform: translate(-50%, 0); }
+.inter { position: absolute; left: 50%; bottom: 24%; transform: translateX(-50%); background: var(--panel); padding: 9px 16px; }
+kbd { display: inline-block; font: inherit; font-weight: 700; color: var(--oscuro); background: var(--claro); padding: 0 8px; margin-right: 9px; }
+.dialogo { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); width: min(760px, calc(100vw - 32px)); min-height: 136px; background: var(--panel); border: 2px solid var(--claro); padding: 16px 20px 30px; pointer-events: auto; cursor: pointer; }
+.quien { font-weight: 700; margin-bottom: 4px; }
+.dice { font-size: 19px; white-space: pre-line; }
+.sigue { position: absolute; right: 16px; bottom: 7px; font-size: 13px; color: #a9b4bf; }
+.cortina { position: absolute; inset: 0; background: #0b0f17; opacity: 0; transition: opacity .4s; }
+.cortina.ver { opacity: 1; }
+
+.pantalla { position: fixed; inset: 0; display: grid; align-content: center; padding: clamp(24px, 7vw, 110px); }
+#portada { z-index: 1; display: flex; flex-direction: column; justify-content: space-between; align-items: stretch; padding: clamp(22px, 4vw, 58px) clamp(24px, 6.2vw, 100px) 24px; isolation: isolate; background: linear-gradient(90deg, rgb(8 13 19 / .96) 0%, rgb(8 13 19 / .89) 33%, rgb(8 13 19 / .48) 58%, rgb(8 13 19 / .08) 100%), linear-gradient(0deg, rgb(8 13 19 / .68), transparent 24%); }
+#portada::before { content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 15% 55%, rgb(46 232 122 / .09), transparent 38%), linear-gradient(90deg, transparent 0 48%, rgb(255 197 61 / .04)); }
+.portada-cabecera, .portada-pie { display: flex; justify-content: space-between; align-items: center; gap: 18px; }
+.portada-sello { display: flex; align-items: center; gap: 12px; text-transform: uppercase; letter-spacing: .12em; font-size: 11px; }
+.sello-icono { display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid rgb(46 232 122 / .7); color: var(--verde); font-size: 23px; transform: rotate(-10deg); }
+.portada-sello strong, .portada-sello small { display: block; }
+.portada-sello strong { color: var(--claro); font-size: 12px; }
+.portada-sello small { margin-top: 3px; color: #a1adb7; font-size: 9px; letter-spacing: .08em; }
+.portada-lugar { display: grid; justify-items: end; gap: 3px; text-transform: uppercase; letter-spacing: .12em; font-size: 10px; color: #bec7cd; }
+.portada-lugar strong { color: var(--dorado); font-size: 12px; }
+.portada-lugar i, .portada-pie i { color: var(--verde); font-style: normal; }
+.portada-contenido { width: min(660px, 61vw); margin: auto 0; padding: 44px 0 36px; }
+.portada-antetitulo { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; color: #d1d8dc; font-size: 11px; text-transform: uppercase; letter-spacing: .2em; }
+.portada-antetitulo span { width: 23px; height: 2px; background: var(--verde); box-shadow: 0 0 12px var(--verde); }
+.portada-antetitulo b { margin-left: 12px; color: #75818c; font-size: 10px; font-weight: 500; letter-spacing: .12em; }
+#portada h1 { margin: 0; font-size: clamp(68px, 9.1vw, 132px); line-height: .79; font-weight: 800; letter-spacing: -.085em; text-transform: uppercase; text-shadow: 0 5px 35px rgb(0 0 0 / .4); }
+#portada h1 span { display: block; margin-top: 12px; color: #f14e59; text-shadow: 0 0 32px rgb(217 47 58 / .2); }
+#portada .portada-resumen { max-width: 29em; margin: 24px 0 20px; color: #d1d8dc; font: 500 clamp(16px, 1.5vw, 20px)/1.55 "Cascadia Mono", Consolas, monospace; }
+.portada-reloj { display: flex; align-items: center; gap: 15px; margin: 0 0 27px; padding-left: 13px; border-left: 2px solid var(--dorado); }
+.portada-reloj strong { color: var(--dorado); font-size: 23px; letter-spacing: .05em; font-variant-numeric: tabular-nums; }
+.portada-reloj span { color: #aeb9c2; font-size: 12px; line-height: 1.45; }
+.portada-botones { justify-content: flex-start; align-items: stretch; gap: 12px; }
+button { font: inherit; font-size: 20px; font-weight: 700; color: var(--oscuro); background: var(--verde); border: 0; padding: 13px 26px; cursor: pointer; }
+button:hover { background: #63f29d; }
+button:active { transform: translateY(2px); }
+button:focus-visible { outline: 3px solid var(--dorado); outline-offset: 3px; }
+button.segundo { background: rgb(16 20 27 / .5); color: var(--claro); box-shadow: inset 0 0 0 1px rgb(245 245 242 / .48); }
+.portada-botones button { min-height: 54px; font-size: 14px; letter-spacing: .01em; }
+.portada-botones #jugar { display: flex; align-items: center; gap: 24px; padding: 14px 18px 14px 21px; box-shadow: 0 10px 28px rgb(46 232 122 / .13); }
+.portada-botones #jugar span { font-size: 22px; line-height: 1; transition: transform .18s ease; }
+.portada-botones #jugar:hover span { transform: translateX(4px); }
+.portada-botones #viajar { display: grid; align-content: center; justify-items: start; gap: 2px; padding: 10px 17px; text-align: left; }
+.portada-botones #viajar small { color: #aeb9c2; font-size: 10px; font-weight: 500; }
+#portada .portada-teclas { display: flex; flex-wrap: wrap; gap: 8px 17px; max-width: 640px; margin: 25px 0 0; color: #aeb9c2; font-size: 11px; }
+.portada-teclas span { display: flex; align-items: center; gap: 5px; }
+.portada-teclas kbd { padding: 1px 6px; margin: 0; border: 1px solid #65717b; border-radius: 3px; color: #e8edf0; background: rgb(18 24 31 / .82); font-size: 10px; }
+.portada-pie { color: #a9b4bc; font-size: 11px; letter-spacing: .12em; }
+.portada-pie a { color: var(--verde); font-weight: 700; text-underline-offset: 3px; }
+#capitulo, #fallo, #pausa { justify-items: center; text-align: center; }
+#capitulo { background: #0b0f17; z-index: 2; }
+#capitulo div:first-child { color: var(--dorado); white-space: pre; }
+#capitulo div:last-child { font-size: clamp(36px, 6vw, 72px); font-weight: 700; letter-spacing: -.03em; line-height: 1.1; }
+#fallo, #pausa { background: rgb(11 15 23 / .84); gap: 20px; z-index: 3; }
+#fallo h2, #pausa h2 { margin: 0; font-size: 40px; letter-spacing: -.02em; }
+#motivo { margin: 0; max-width: 32em; }
+.botones { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; }
+@media (max-width: 720px) {
+  #portada { padding: 18px 20px 16px; background: linear-gradient(90deg, rgb(8 13 19 / .94), rgb(8 13 19 / .64)), linear-gradient(0deg, rgb(8 13 19 / .56), transparent 35%); }
+  .portada-cabecera { align-items: flex-start; }
+  .portada-sello { gap: 8px; font-size: 9px; }
+  .sello-icono { width: 31px; height: 31px; font-size: 19px; }
+  .portada-sello small { max-width: 170px; font-size: 8px; }
+  .portada-lugar { font-size: 8px; }
+  .portada-lugar strong { font-size: 10px; }
+  .portada-contenido { width: 100%; padding: 20px 0; }
+  .portada-antetitulo { margin-bottom: 15px; font-size: 9px; letter-spacing: .13em; }
+  .portada-antetitulo b { margin-left: auto; }
+  #portada h1 { font-size: clamp(58px, 16vw, 92px); }
+  #portada .portada-resumen { max-width: 25em; margin: 18px 0 15px; font-size: 15px; }
+  .portada-reloj { margin-bottom: 21px; }
+  .portada-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+  .portada-botones button { justify-content: center; min-height: 50px; padding: 10px; font-size: 12px; }
+  .portada-botones #jugar { gap: 8px; padding: 10px; }
+  .portada-botones #viajar { justify-items: center; text-align: center; }
+  #portada .portada-teclas { gap: 7px 10px; margin-top: 17px; font-size: 10px; }
+  .portada-teclas span { gap: 3px; }
+  .portada-pie { font-size: 10px; letter-spacing: .06em; }
+  .aviso { font-size: 20px; }
+  .reloj { font-size: 22px; }
+}
+@media (max-height: 620px) {
+  #portada { padding-top: 15px; padding-bottom: 13px; }
+  .portada-contenido { padding: 10px 0; }
+  #portada h1 { font-size: clamp(56px, 10vh, 80px); }
+  #portada h1 span { margin-top: 7px; }
+  #portada .portada-resumen { margin: 12px 0; font-size: 14px; }
+  .portada-reloj { margin-bottom: 14px; }
+  #portada .portada-teclas { margin-top: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .aviso, .cortina { transition: none; } }
+/* Celular acostado: todo lo de la portada entra sin desplazarse */
+@media (max-height: 460px) {
+  .portada-cabecera, .portada-antetitulo, .portada-reloj, .portada-teclas { display: none !important; }
+  #portada h1 { font-size: clamp(44px, 18vh, 76px); line-height: .84; }
+  #portada h1 span { margin-top: 4px; }
+  .portada-resumen { margin: 12px 0; font-size: 14px; }
+  .portada-botones { gap: 8px; flex-wrap: wrap; }
+  .portada-botones button { padding: 9px 14px; font-size: 15px; }
+}

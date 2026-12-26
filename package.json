@@ -1,0 +1,19 @@
+{
+  "name": "panda-claus",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5190 --strictPort",
+    "build": "vite build",
+    "preview": "vite preview --port 5191",
+    "codex": "node tools/codex.mjs",
+    "publicar": "vite build && node -e \"fs.rmSync('dist/piloto.js',{force:true})\" && npx --yes wrangler deploy"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.6"
+  }
+}

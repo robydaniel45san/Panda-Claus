@@ -1,0 +1,112 @@
+// Posada en el patio: romper la piñata y juntar la fruta.
+export default {
+  id: 'mexico', pais: 'México', titulo: 'La piñata', lugar: [-99, 19],
+  regla: 'Acércate y pega a la piñata; recoge lo que cae cuando se rompe.',
+  controles: { a: 'Saltar', b: 'Pegar con el palo' },
+  dato: 'Las piñatas de estrella de siete picos son una tradición de las posadas mexicanas.',
+  segundos: 60, musica: 'posada',
+  crear(ctx) {
+    const { THREE, escena, kit, jugadores, colisiones } = ctx;
+    kit.noche(escena, { arriba: '#11152e', abajo: '#753b51', niebla: '#34283d', cerca: 38, lejos: 130 });
+    const fijo = new THREE.Group(), C = kit.COLORES, r = kit.azar(41);
+    const poner = (o, x, y, z, ry = 0) => { o.position.set(x, y, z); o.rotation.y = ry; fijo.add(o); return o; };
+    fijo.add(kit.caja(38, 0.6, 32, '#b98762', { y: -0.62 }), kit.caja(38, 0.25, 32, '#513b38', { y: -0.9 }));
+    colisiones.push(kit.colision(0, -0.62, 0, 38, 0.6, 32));
+    // Muros y arcos de la casona colonial.
+    for (const z of [-15.5, 15.5]) {
+      poner(kit.caja(38, 5.5, 0.7, '#b95742'), 0, 0, z);
+      for (let x = -15; x <= 15; x += 5) {
+        poner(kit.caja(2.3, 3.3, 0.85, '#f0c89a'), x, 0, z - Math.sign(z) * 0.25);
+        poner(kit.caja(1.5, 2.5, 0.85, x % 10 ? '#4a2530' : '#ffcf85', x % 10 ? {} : { emisivo: '#ffb45a', intensidad: 0.7 }), x, 0, z - Math.sign(z) * 0.32);
+        poner(kit.caja(2.6, 0.28, 1, '#754535'), x, 3.3, z - Math.sign(z) * 0.35);
+      }
+      poner(kit.caja(38, 0.5, 1, '#e8b78a'), 0, 5.5, z);
+    }
+    for (const x of [-18.5, 18.5]) poner(kit.caja(0.7, 5.5, 32, '#b95742'), x, 0, 0);
+    // Arcos, papel picado, faroles y macetas.
+    for (const z of [-11, 0, 11]) {
+      poner(kit.caja(0.35, 5.5, 0.35, '#6b3d2c'), -12, 0, z); poner(kit.caja(0.35, 5.5, 0.35, '#6b3d2c'), 12, 0, z);
+      poner(kit.caja(24.4, 0.32, 0.32, '#6b3d2c'), 0, 5.15, z);
+      for (let k = 0; k < 17; k++) {
+        const x = -11.5 + k * 1.44, c = ['#e83f55', '#39c7b2', '#f6c945', '#7b61c9'][k % 4];
+        poner(kit.caja(0.72, 0.42, 0.08, c, { emisivo: c, intensidad: 0.35 }), x, 4.45 + Math.sin(k * 0.7) * 0.18, z);
+      }
+      for (const x of [-12, 12]) {
+        poner(kit.caja(0.32, 1.2, 0.32, '#4b3028'), x, 4.1, z);
+        poner(kit.esfera(0.4, '#ffb64a', { emisivo: '#ff9e32', intensidad: 1.8 }), x, 3.3, z);
+      }
+    }
+    for (const [x, z] of [[-15, -11], [15, -11], [-15, 11], [15, 11], [-8, 13], [8, 13]]) {
+      poner(kit.cilindro(0.85, 0.7, '#9b593a'), x, 0, z);
+      for (let k = 0; k < 6; k++) {
+        const a = k * Math.PI / 3;
+        poner(kit.caja(0.7, 0.22, 0.26, k % 2 ? '#f04b55' : '#d92648'), x + Math.cos(a) * 0.38, 0.75, z + Math.sin(a) * 0.38, a);
+      }
+    }
+    // Nacimiento bajo el muro del fondo.
+    poner(kit.caja(5.5, 1.6, 2, '#5e3b2a'), 0, 0, -12.5);
+    for (const [x, c] of [[-1.7, '#d1a45c'], [0, '#f4dfbd'], [1.7, '#79995d']]) {
+      poner(kit.caja(0.9, 1.7, 0.7, c), x, 1.6, -12.4); poner(kit.esfera(0.34, '#efc38f'), x, 3.3, -12.4);
+    }
+    kit.fusionar(fijo); escena.add(fijo);
+
+    // Piñata móvil de siete picos, con cuerda y flecos de papel.
+    const pi = new THREE.Group(), cuerda = kit.caja(0.12, 3.5, 0.12, '#d9c49a'), cuerpo = kit.esfera(0.92, '#e83b45');
+    pi.add(cuerda); cuerda.position.y = 2.7; pi.add(cuerpo); cuerpo.position.y = 0.9;
+    const picos = [];
+    for (let k = 0; k < 7; k++) {
+      const a = k * Math.PI * 2 / 7, g = new THREE.Group(), color = ['#ffd338', '#3ac7c1', '#f24153', '#8e65d4', '#f39734', '#32a565', '#ff6fa9'][k];
+      g.add(kit.caja(0.34, 1.55, 0.34, color, { emisivo: color, intensidad: 0.25 }));
+      g.add(kit.caja(0.52, 0.14, 0.5, '#fff0a3', { y: 0.18 }));
+      g.position.set(Math.cos(a) * 1.05, 0.9 + Math.sin(a) * 0.52, Math.sin(a) * 1.05); g.rotation.z = -Math.cos(a) * 0.62; g.rotation.x = Math.sin(a) * 0.62; pi.add(g); picos.push(g);
+    }
+    pi.position.set(0, 4, 0); escena.add(pi);
+    const estado = jugadores.map((j, i) => {
+      const a = i * Math.PI / 2 + Math.PI / 4; j.poner(Math.cos(a) * 7, 0, Math.sin(a) * 7);
+      return { cd: 0, bot: 0.2 + r() * 0.35, fase: i * 0.8, salto: 0 };
+    });
+    const dulces = Array.from({ length: 24 }, (_, i) => {
+      const m = kit.esfera(0.22, ['#ff9d32', '#d83d4b', '#ffc53d', '#6bd078'][i % 4], { emisivo: i % 7 === 0 ? '#ffd247' : null, intensidad: 1.6 });
+      m.visible = false; escena.add(m); return { m, valor: i % 7 === 0 ? 3 : 1, v: new THREE.Vector3(), vivo: 0 };
+    });
+    let golpes = 0, espera = 0, ciclo = 0;
+    const soltar = () => {
+      kit.estallido(escena, pi.position, '#ffcc46', 48, 8);
+      for (const d of dulces) if (!d.m.visible) {
+        d.m.visible = true; d.m.position.copy(pi.position).add(new THREE.Vector3((r() - 0.5) * 2, 0.7 + r(), (r() - 0.5) * 2));
+        d.v.set((r() - 0.5) * 4, 2.5 + r() * 3, (r() - 0.5) * 4); d.vivo = 7;
+      }
+      espera = 3; golpes = 0; ciclo++;
+    };
+    return {
+      pensar(j, dt) {
+        const e = estado[j.i], m = j.mando, a = e.fase + j.i * 0.12;
+        const tx = Math.sin(a) * 2.2, tz = Math.cos(a) * 2.2, dx = tx - j.pos.x, dz = tz - j.pos.z, d = Math.hypot(dx, dz);
+        if (d > 0.65) { m.x = dx / d; m.y = -dz / d; }
+        e.bot -= dt; if (e.bot <= 0) { m.b = true; e.bot = 0.63 + r() * 0.28 + j.i * 0.025; }
+        if (j.i === 2 && r() < dt * 0.45) m.a = true;
+      },
+      update(dt, t, jugando) {
+        const balance = Math.sin(t * (0.8 + ciclo * 0.08)) * (0.42 + Math.min(1.1, golpes * 0.075));
+        pi.position.set(Math.sin(t * (0.55 + ciclo * 0.06)) * (0.45 + golpes * 0.08), 4 + Math.sin(t * 1.25 + ciclo) * 0.38, Math.sin(t * 0.7) * 0.5);
+        pi.rotation.z = balance; pi.rotation.x = Math.sin(t * 0.9) * 0.17;
+        if (espera > 0) espera -= dt;
+        for (const j of jugadores) {
+          const e = estado[j.i], m = j.mando; e.cd = Math.max(0, e.cd - dt); e.fase += dt * (0.45 + j.i * 0.035);
+          if (jugando && m.a && j.enSuelo) j.saltar();
+          j.mover(dt, colisiones);
+          if (jugando && m.b && e.cd <= 0 && Math.hypot(j.pos.x - pi.position.x, j.pos.z - pi.position.z) < 3.1 && Math.abs(j.pos.y + 1 - pi.position.y) < 4 && espera <= 0) {
+            e.cd = 0.6; golpes++; j.sumar(1); ctx.flotante('+1', j.pos, j.color); kit.estallido(escena, pi.position, '#ffdc6b', 10, 2); if (golpes >= 8) soltar();
+          }
+          for (const d of dulces) if (d.m.visible) {
+            d.v.y -= 8 * dt; d.m.position.addScaledVector(d.v, dt); d.v.multiplyScalar(Math.max(0, 1 - dt * 0.65)); d.vivo -= dt;
+            if (d.m.position.y < 0.23) { d.m.position.y = 0.23; d.v.y = Math.abs(d.v.y) * 0.35; }
+            if (Math.hypot(j.pos.x - d.m.position.x, j.pos.z - d.m.position.z) < 0.8 && Math.abs(j.pos.y + 0.8 - d.m.position.y) < 1.4) { j.sumar(d.valor); ctx.flotante(`+${d.valor}`, j.pos, d.valor === 3 ? '#ffd247' : j.color); d.m.visible = false; }
+            else if (d.vivo <= 0) d.m.visible = false;
+          }
+        }
+        ctx.separar(); ctx.camaraGrupo(dt, { altura: 0.72, distancia: 1.2, min: 12, max: 19, centro: [0, 1.5, 0] });
+      }
+    };
+  }
+};
