@@ -132,7 +132,7 @@ export default {
           j.pos.x = xP[j.i]; j.pos.z = 1.7; j.vel.set(0, 0, 0);
           j.panda.animar(j.pos.y > 0.1 ? (m.a ? 'correr' : 'quieto') : 'quieto', dt, 0);
         }
-        ctx.camara.position.set(0, 9.3, 35);
+        ctx.camara.position.set(0, 9.3, Math.max(35, 19.5 / ctx.camara.aspect)); // más lejos en pantallas verticales
         ctx.camara.lookAt(0, 7.6, 0);
       }
     };

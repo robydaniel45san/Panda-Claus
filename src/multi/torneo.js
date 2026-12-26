@@ -200,8 +200,10 @@ export function crearTorneo({ abrir, salir }) {
           let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
           for (const j of jugadores) { x0 = Math.min(x0, j.pos.x); x1 = Math.max(x1, j.pos.x); z0 = Math.min(z0, j.pos.z); z1 = Math.max(z1, j.pos.z); }
           meta.set((x0 + x1) / 2, 0.8, (z0 + z1) / 2); if (fijo) meta.lerp(v.set(...fijo), 0.6);
-          const d = Math.max(min, Math.min(max, Math.max((x1 - x0) / Math.max(1, camara.aspect * 0.75), (z1 - z0) * 1.15) * distancia + 7)), k = primera ? 1 : 1 - Math.exp(-dt * 3);
+          let d = Math.max(min, Math.min(max, Math.max((x1 - x0) / Math.max(1, camara.aspect * 0.75), (z1 - z0) * 1.15) * distancia + 7)), k = primera ? 1 : 1 - Math.exp(-dt * 3);
           centro.lerp(meta, k);
+          // Pantalla vertical: se aleja lo necesario para que los cuatro quepan de lado a lado
+          if (camara.aspect < 1) { const ancho = Math.tan((camara.fov * Math.PI) / 360) * camara.aspect; for (const j of jugadores) d = Math.max(d, Math.min(80, (Math.abs(j.pos.x - centro.x) + 1.6) / ancho + (j.pos.z - centro.z) * Math.cos(altura))); }
           v.set(centro.x + Math.sin(angulo) * d * Math.cos(altura), centro.y + Math.sin(altura) * d, centro.z + Math.cos(angulo) * d * Math.cos(altura));
           camara.position.lerp(v, k); camara.lookAt(centro); primera = false;
         },
