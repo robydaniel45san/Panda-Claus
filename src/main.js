@@ -20,7 +20,13 @@ const modulos = import.meta.glob('./niveles/*.js');
 const NIVELES = Object.keys(modulos).sort().map((k) => modulos[k]);
 
 const lienzo = document.getElementById('juego');
-const render = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: 'high-performance' });
+let render;
+try { render = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: 'high-performance' }); } catch (e) {
+  // Sin WebGL no hay juego: se avisa en vez de dejar la pantalla negra
+  document.getElementById('sin-webgl').classList.remove('oculto');
+  document.getElementById('recargar').addEventListener('click', () => location.reload());
+  throw e;
+}
 render.shadowMap.enabled = true;
 render.toneMapping = THREE.ACESFilmicToneMapping;
 render.toneMappingExposure = 1.02;

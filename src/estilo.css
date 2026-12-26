@@ -115,3 +115,9 @@ button.segundo { background: rgb(16 20 27 / .5); color: var(--claro); box-shadow
   .portada-botones { gap: 8px; flex-wrap: wrap; }
   .portada-botones button { padding: 9px 14px; font-size: 15px; }
 }
+#sin-webgl { justify-items: center; gap: 20px; z-index: 4; background: #0b0f17; overflow: auto; }
+#sin-webgl h2 { margin: 0; font-size: clamp(28px, 6vw, 40px); letter-spacing: -.02em; text-align: center; text-wrap: balance; }
+#sin-webgl p, #sin-webgl ul { margin: 0; max-width: 34em; line-height: 1.5; }
+#sin-webgl ul { padding-left: 1.2em; }
+#sin-webgl .botones { align-items: center; }
+#sin-webgl a { color: var(--verde); font-weight: 700; padding: 13px 0; }

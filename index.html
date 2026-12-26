@@ -40,6 +40,16 @@
   <div id="capitulo" class="pantalla oculto"><div></div><div></div></div>
   <div id="fallo" class="pantalla oculto"><h2>Otra vez</h2><p id="motivo"></p><button id="reintentar">Reintentar</button></div>
   <div id="pausa" class="pantalla oculto"><h2>En pausa</h2><div class="botones"><button id="seguir">Seguir</button><button id="como-pausa" class="segundo">Cómo jugar</button><button id="salir" class="segundo">Volver a la portada</button></div></div>
+  <div id="sin-webgl" class="pantalla oculto" role="alert">
+    <h2>Tu navegador no pudo abrir el juego</h2>
+    <p>Panda Claus es en 3D y necesita WebGL, que aquí está apagado o no está disponible.</p>
+    <ul>
+      <li>Activa la aceleración por hardware en los ajustes del navegador y reinícialo.</li>
+      <li>Actualiza el navegador o prueba con otro.</li>
+      <li>Si llegaste desde otra app, abre el enlace en tu navegador.</li>
+    </ul>
+    <div class="botones"><button id="recargar">Intentar de nuevo</button><a href="https://github.com/robydaniel45san/Panda-Claus#videos" target="_blank" rel="noopener">Ver los videos</a></div>
+  </div>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>
