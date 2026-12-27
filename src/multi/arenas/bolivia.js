@@ -1,3 +1,4 @@
+import { crearLeyenda } from '../../modelos/leyendas.js';
 import { crearCampanario, crearCatedral, crearCristo, crearCruceno, crearMision, crearPerezoso } from '../../modelos/crucenos.js';
 // Fiesta navideña cruceña y carrera del palo encebado.
 export default {
@@ -70,6 +71,11 @@ export default {
       p.animar('quieto', 0.016); const ocultos = []; p.grupo.traverse((o) => { if (!o.visible) ocultos.push(o); }); ocultos.forEach((o) => o.removeFromParent());
       kit.fusionar(p.grupo); escena.add(p.grupo); gente.push(p.grupo);
     }
+    // Las leyendas: el Duende entre la gente y la Viudita, que flota aparte bajo el toborochi
+    const [duende, viudita] = [['duende', 18, 10.5, -0.35], ['viudita', -19.4, 5, 0.45]].map(([id, x, z, ry]) => {
+      const { grupo, nombre } = crearLeyenda(kit, id), l = kit.letrero(nombre, { ancho: 2.5, alto: 0.48, color: '#d9b8ff', fondo: '#1b222c', brillo: 0.9 });
+      l.position.y = id === 'duende' ? 3.1 : 3.85; grupo.add(l); grupo.position.set(x, 0, z); grupo.rotation.y = ry; escena.add(grupo); return grupo;
+    });
     // Fuegos artificiales lejanos, reutilizables y con estallidos espaciados.
     const fuegos = [-1, 1].map((s) => ({ x: s * 20, z: -9, t: 1.4 + (s + 1) * 1.1 }));
     const estados = jugadores.map((j, i) => {
@@ -105,6 +111,8 @@ export default {
           f.t -= dt;
           if (f.t <= 0) { kit.estallido(escena, [f.x + (r() - 0.5) * 4, 11 + r() * 5, f.z], ['#ffbd4a', '#ff6179', '#7de4c0'][Math.floor(r() * 3)], 30, 7); f.t = 2.3 + r() * 2.8; }
         }
+        duende.position.y = Math.abs(Math.sin(t * 5)) * 0.35; duende.rotation.y = -0.35 + Math.sin(t * 2.5) * 0.3;
+        viudita.position.y = 0.3 + Math.sin(t * 1.3) * 0.14; viudita.rotation.y = 0.45 + Math.sin(t * 0.6) * 0.25;
         gente.forEach((g, i) => { g.position.y = Math.max(0, Math.sin(t * 2 + i) - 0.25) * Math.abs(Math.sin(t * 9 + i)) * 0.7; });
         for (const j of jugadores) {
           const e = estados[j.i], m = j.mando; e.fase += dt * (2.25 + j.i * 0.055);
