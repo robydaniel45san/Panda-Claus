@@ -17,6 +17,12 @@ Unidades en metros, Y hacia arriba, **origen en el centro de la base**.
 - **La casa de la familia no se reemplaza.** En el capítulo 5 se entra en ella y la sala está construida detrás de la fachada; un modelo macizo la taparía. Por eso `casa.glb` va en las casas vecinas y es el de menor impacto visual de los tres.
 - El trineo necesita el asiento vacío y abierto por arriba. `asiento` en `modelos.json` es la altura a la que se sienta Panda.
 
+## Lo que se probó y se descartó (27 de diciembre)
+
+- Piñata, catedral (dos versiones) y misión de Concepción, con HD v2.5: unos 120 créditos según la guía.
+- La piñata salió con patas y sin los siete picos. Los edificios se parecían, pero su textura es de foto y borrosa: junto a los bloques limpios del juego desentonaba.
+- Por eso la catedral, el Cristo y la misión están hechos bloque por bloque en `src/modelos/crucenos.js`, copiados de fotos. Regla: Tripo para vehículos y casas sueltas; los lugares emblemáticos, en bloques.
+
 ## Cómo está conectado
 
 - `src/modelos/modelos.js`: carga, normaliza y reemplaza. Si algo falla, queda la versión de cajas.

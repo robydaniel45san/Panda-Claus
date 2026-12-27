@@ -71,7 +71,7 @@ Claude escribió los textos, pidió los modelos por MCP y corrigió la escala, e
 | Micro cruceño | 7 149 | 0,4 MB | Capítulo 4 |
 | Casa | 19 974 | 0,5 MB | Capítulo 5 |
 
-Los textos usados están en [`docs/TRIPO.md`](docs/TRIPO.md). El resto del juego está hecho con cajas generadas por código.
+Los textos usados están en [`docs/TRIPO.md`](docs/TRIPO.md). El resto del juego está hecho con cajas generadas por código. También la catedral de San Lorenzo, el Cristo Redentor y la misión de Concepción: se probaron en Tripo, pero su textura de foto no combinaba con los bloques.
 
 ### Cómo se repartió la carga
 
@@ -127,6 +127,7 @@ Para publicar en tu cuenta de Cloudflare: `npm run publicar`.
 |---|---|
 | `src/core/` | Personajes, controles, interfaz, sonido y utilidades |
 | `src/niveles/` | Un archivo por capítulo |
+| `src/modelos/` | Carga de modelos GLB, personajes cruceños y lugares de Santa Cruz en bloques |
 | `src/multi/` | Torneo, minijuegos y juego en línea |
 | `servidor/` | Salas en línea |
 | `public/modelos/` | Modelos de Tripo AI |

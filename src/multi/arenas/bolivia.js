@@ -1,3 +1,4 @@
+import { crearCampanario, crearCatedral, crearCristo, crearCruceno, crearMision, crearPerezoso } from '../../modelos/crucenos.js';
 // Fiesta navideña cruceña y carrera del palo encebado.
 export default {
   id: 'bolivia', pais: 'Bolivia', titulo: 'El palo encebado', lugar: [-63, -18],
@@ -8,26 +9,15 @@ export default {
   segundos: 70, musica: 'camino',
   crear(ctx) {
     const { THREE, escena, kit, jugadores } = ctx, C = kit.COLORES;
-    kit.noche(escena, { arriba: '#101a38', abajo: '#ac5360', niebla: '#473642', cerca: 40, lejos: 150, estrellas: 360 });
+    kit.noche(escena, { arriba: '#131c45', abajo: '#d9694f', niebla: '#7a4350', cerca: 45, lejos: 165, estrellas: 360, nubes: 0.7, luz: '#ffdcb0', fuerza: 2.3, ambiente: '#b9b4f0', piso: '#7a4a38', relleno: 1.35 });
+    kit.horizonte(escena, { dentro: 16, y: -0.62, suelo: '#7d5a48', tipo: 'ciudad', color: '#5a3b4e', alto: 9, semilla: 11 });
+    kit.motas(escena, { n: 70, color: '#ffd46a', tam: 0.2, alto: 9 });
     const fijo = new THREE.Group(), colisiones = ctx.colisiones, r = kit.azar(93);
     // Plaza amplia y edificios al fondo.
-    fijo.add(kit.caja(62, 0.5, 34, '#c28b68', { y: -0.5 }), kit.caja(62, 0.2, 34, '#583c37', { y: -0.76 }));
+    fijo.add(kit.caja(62, 0.5, 34, '#c28b68', { y: -0.5, textura: 'baldosa' }), kit.caja(62, 0.2, 34, '#583c37', { y: -0.76 }));
     colisiones.push(kit.colision(0, -0.5, 0, 62, 0.5, 34));
-    fijo.add(kit.caja(25, 9, 4, '#b96345', { x: 0, y: 0, z: -16 }));
-    fijo.add(kit.caja(27, 0.65, 4.5, '#e2b277', { x: 0, y: 9, z: -16 }));
-    // Catedral de ladrillo, dos torres, campanas y cruces.
-    for (const x of [-8, 8]) {
-      fijo.add(kit.caja(5, 13, 5, '#a84f3b', { x, y: 0, z: -16 }));
-      fijo.add(kit.caja(5.8, 0.55, 5.8, '#d08a58', { x, y: 13, z: -16 }));
-      fijo.add(kit.caja(3.4, 2.8, 3.4, '#b96748', { x, y: 13.55, z: -16 }));
-      fijo.add(kit.caja(4.3, 0.35, 4.3, '#e0b276', { x, y: 16.3, z: -16 }));
-      fijo.add(kit.caja(0.22, 1.2, 0.22, '#f0d398', { x, y: 16.6, z: -16 }), kit.caja(0.8, 0.2, 0.2, '#f0d398', { x, y: 16.8, z: -16 }));
-      fijo.add(kit.caja(0.8, 1.6, 0.18, '#422e2b', { x, y: 14.1, z: -13.4 }));
-    }
-    fijo.add(kit.caja(4, 6, 0.25, '#724735', { y: 0, z: -13.7 }), kit.caja(3, 4.6, 0.3, '#ffcf85', { z: -13.65, emisivo: '#ffb45a', intensidad: 0.9 }), kit.esfera(1.1, '#ffd98a', { y: 7.4, z: -14.3, emisivo: '#ffc05a', intensidad: 0.9 }));
-    for (const x of [-8, 8]) for (const y of [3, 8]) fijo.add(kit.caja(1.3, 2.4, 0.2, '#ffcf85', { x, y, z: -13.45, emisivo: '#ffb45a', intensidad: 0.8 }));
     fijo.add(kit.guirnalda([-13, 14, -13], [-3, 9.4, -13], 16), kit.guirnalda([3, 9.4, -13], [13, 14, -13], 16));
-    { const a = kit.arbolNavidad(7); a.position.set(0, 0, -8); fijo.add(a); }
+    { const a = kit.arbolNavidad(5.4); a.position.set(0, 0, -8); escena.add(a); }
     for (const x of [-23, 23]) {
       const pal = kit.palmera(8); pal.position.set(x * 0.72, 0, -3); fijo.add(pal);
     }
@@ -46,6 +36,15 @@ export default {
       fijo.add(kit.esfera(0.4, '#ffd273', { x, y: 3.9, z: 2, emisivo: '#ffb63d', intensidad: 1.8 }));
     }
     kit.fusionar(fijo); escena.add(fijo);
+    escena.add(kit.charcos([[-27, 2, 5], [27, 2, 5], [-13, 2, 5], [13, 2, 5], [0, -8, 7], [0, -11.5, 6]], '#ffb45a', 0.5, 0.02));
+
+    // Santa Cruz alrededor de la plaza: la catedral, el Cristo, la misión de Concepción y el perezoso en su toborochi
+    // Todo en un grupo fundido: comparten colores y salen en pocos dibujos.
+    const lugares = new THREE.Group(), lugar = (o, x, y, z, ry = 0, t = 1) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.setScalar(t); lugares.add(o); };
+    lugar(crearCatedral(kit), 0, 0, -16); lugar(crearCristo(kit), -31, -0.6, -27, 0, 1.35);
+    lugar(crearMision(kit), 33, -0.6, -27, -0.35); lugar(crearCampanario(kit), 33, -0.6, -27, -0.35);
+    lugar(crearPerezoso(kit), 21.2, 4.3, -3.4, -0.3, 1.7);
+    escena.add(kit.fusionar(lugares));
 
     const xP = [-9, -3, 3, 9], posteH = 14.5, posteG = new THREE.Group();
     for (let i = 0; i < 4; i++) {
@@ -62,11 +61,12 @@ export default {
 
     // Vecinas y vecinos celebran junto al mercado, cada uno con ropa distinta.
     const gente = [];
-    for (let i = 0; i < 6; i++) {
-      const colores = ['#e44948', '#3e9c76', '#e7b343', '#536bb6', '#d47b42'];
-      const p = ctx.crearPanda({ sudadera: colores[i % colores.length], orejas: '#342b2b', sombrero: i % 2 ? '#e9c24d' : null, delantal: i % 3 === 0 ? '#fff0d4' : null });
-      p.grupo.position.set(-19 + (i % 5) * 9.5, 0, i < 5 ? 8.5 : -7.5); p.grupo.rotation.y = i < 5 ? Math.PI : 0;
-      // Público de fondo: cada panda se funde en pocas mallas (sin lo oculto) y salta entero
+    // Don Percy y los personajes de siempre, de cara a quien juega
+    for (const [id, x, z, ry] of [['percy', 0, 11.5, 0], ['cunapes', -18, 10.5, 0.35], ['camba', -12, 9.5, 0.2], ['tipoy', -6, 10.5, 0.1], ['abuelo', 6, 10.5, -0.1], ['tamborita', 12, 9.5, -0.2]]) {
+      const p = crearCruceno(kit, ctx.crearPanda, id, { escala: id === 'percy' ? 1.45 : 1.25 });
+      const l = kit.letrero(p.nombre, { ancho: id === 'percy' ? 2.6 : 2.5, alto: 0.48, color: id === 'percy' ? '#ffc53d' : '#f5f5f2', fondo: '#1b222c', brillo: 0.9 }); l.position.set(0, id === 'percy' ? 3.2 : 3.35, 0); p.grupo.add(l);
+      p.grupo.position.set(x, 0, z); p.grupo.rotation.y = ry;
+      // Cada panda se funde en pocas mallas (sin lo oculto) y salta entero
       p.animar('quieto', 0.016); const ocultos = []; p.grupo.traverse((o) => { if (!o.visible) ocultos.push(o); }); ocultos.forEach((o) => o.removeFromParent());
       kit.fusionar(p.grupo); escena.add(p.grupo); gente.push(p.grupo);
     }

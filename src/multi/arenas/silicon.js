@@ -8,16 +8,18 @@ export default {
   segundos: 70, musica: 'tech',
   crear(ctx) {
     const { THREE, escena, kit, audio, hud, jugadores, colisiones } = ctx, C = kit.COLORES;
-    kit.noche(escena, { arriba: '#071525', abajo: '#29465a', niebla: '#203744', cerca: 28, lejos: 110, estrellas: 220, luna: false });
+    kit.noche(escena, { arriba: '#071525', abajo: '#3a5a86', niebla: '#2a4460', cerca: 34, lejos: 130, estrellas: 220, luna: false, nubes: 0.4, luz: '#ffe6c8', fuerza: 1.7, ambiente: '#9fb8ff', piso: '#3d3a52', relleno: 1.3 });
+    kit.horizonte(escena, { dentro: 13, y: -0.9, suelo: '#2b3a40', tipo: 'ciudad', color: '#2c4058', alto: 13, semilla: 41 });
+    escena.add(kit.charcos([[0, 0, 6.5]], '#2ee8a0', 0.5, -0.04), kit.charcos([[-8, -5, 4], [8, -5, 4], [6.1, 2.2, 4]], '#ffb45a', 0.3, -0.04));
     const fijo = new THREE.Group(), alea = kit.azar(37), poner = (o, x, y, z, ry = 0) => { o.position.set(x, y, z); o.rotation.y = ry; fijo.add(o); return o; };
     // Garaje, portón, luces y utilería de startup; todo lo quieto se fusiona aquí.
-    fijo.add(kit.caja(34, 0.8, 28, '#25313a', { y: -0.85 }), kit.caja(20.6, 0.35, 14.6, '#5d6673', { y: -0.45 }));
+    fijo.add(kit.caja(34, 0.8, 28, '#25313a', { y: -0.86 }), kit.caja(20.6, 0.35, 14.6, '#6f7280', { y: -0.4, textura: 'baldosa' }));
     colisiones.push(kit.colision(0, -0.8, 0, 34, 0.8, 28));
     for (const s of [-1, 1]) {
-      poner(kit.caja(0.55, 5.8, 14.8, '#64717f'), s * 10.15, 0, 0);
+      poner(kit.caja(0.55, 5.8, 14.8, '#7b6f78', { textura: 'ladrillo' }), s * 10.15, 0, 0);
       colisiones.push(kit.colision(s * 10.15, 0, 0, 0.55, 5.8, 14.8));
       // La pared de adelante es solo un bordillo: si no, tapa la partida
-      poner(kit.caja(20.2, s > 0 ? 0.35 : 5.8, 0.55, '#64717f'), 0, 0, s * 7.15);
+      poner(kit.caja(20.2, s > 0 ? 0.35 : 5.8, 0.55, '#7b6f78', { textura: 'ladrillo' }), 0, 0, s * 7.15);
       colisiones.push(kit.colision(0, 0, s * 7.15, 20.2, 5.8, 0.55));
     }
     poner(kit.caja(20.8, 0.6, 0.55, '#69747b'), 0, 5.7, -7.15);

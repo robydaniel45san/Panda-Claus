@@ -8,14 +8,17 @@ export default {
   segundos: 60, musica: 'posada',
   crear(ctx) {
     const { THREE, escena, kit, jugadores, colisiones } = ctx;
-    kit.noche(escena, { arriba: '#11152e', abajo: '#753b51', niebla: '#34283d', cerca: 38, lejos: 130 });
+    kit.noche(escena, { arriba: '#11152e', abajo: '#753b51', niebla: '#5b3650', cerca: 42, lejos: 150, nubes: 0.5, luz: '#ffe8cc', fuerza: 2.1, ambiente: '#b4a6ea', piso: '#6b5560', relleno: 1.3 });
+    kit.horizonte(escena, { dentro: 15, y: -0.95, suelo: '#6d4a3c', tipo: 'ciudad', color: '#5d3450', alto: 12, semilla: 31 });
+    kit.motas(escena, { n: 60, color: '#ffc05a', tam: 0.17, ancho: 30, alto: 8, fondo: 26 });
+    escena.add(kit.charcos([-11, 0, 11].flatMap((z) => [[-12, z, 5], [12, z, 5]]), '#ffa048', 0.55, 0.02));
     const fijo = new THREE.Group(), C = kit.COLORES, r = kit.azar(41);
     const poner = (o, x, y, z, ry = 0) => { o.position.set(x, y, z); o.rotation.y = ry; fijo.add(o); return o; };
-    fijo.add(kit.caja(38, 0.6, 32, '#b98762', { y: -0.62 }), kit.caja(38, 0.25, 32, '#513b38', { y: -0.9 }));
+    fijo.add(kit.caja(38, 0.6, 32, '#c9a07c', { y: -0.62, textura: 'baldosa' }), kit.caja(38, 0.25, 32, '#513b38', { y: -0.9 }));
     colisiones.push(kit.colision(0, -0.62, 0, 38, 0.6, 32));
     // Muros y arcos de la casona colonial.
     for (const z of [-15.5, 15.5]) {
-      poner(kit.caja(38, 5.5, 0.7, '#b95742'), 0, 0, z);
+      poner(kit.caja(38, 5.5, 0.7, '#cf8a5c', { textura: 'ladrillo' }), 0, 0, z);
       for (let x = -15; x <= 15; x += 5) {
         poner(kit.caja(2.3, 3.3, 0.85, '#f0c89a'), x, 0, z - Math.sign(z) * 0.25);
         poner(kit.caja(1.5, 2.5, 0.85, x % 10 ? '#4a2530' : '#ffcf85', x % 10 ? {} : { emisivo: '#ffb45a', intensidad: 0.7 }), x, 0, z - Math.sign(z) * 0.32);
@@ -23,7 +26,7 @@ export default {
       }
       poner(kit.caja(38, 0.5, 1, '#e8b78a'), 0, 5.5, z);
     }
-    for (const x of [-18.5, 18.5]) poner(kit.caja(0.7, 5.5, 32, '#b95742'), x, 0, 0);
+    for (const x of [-18.5, 18.5]) poner(kit.caja(0.7, 5.5, 32, '#cf8a5c', { textura: 'ladrillo' }), x, 0, 0);
     // Arcos, papel picado, faroles y macetas.
     for (const z of [-11, 0, 11]) {
       poner(kit.caja(0.35, 5.5, 0.35, '#6b3d2c'), -12, 0, z); poner(kit.caja(0.35, 5.5, 0.35, '#6b3d2c'), 12, 0, z);

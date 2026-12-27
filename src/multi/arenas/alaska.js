@@ -10,11 +10,12 @@ export default {
   segundos: 60, musica: 'azotea',
   crear(ctx) {
     const { THREE, escena, kit, audio, jugadores, colisiones } = ctx, C = kit.COLORES;
-    kit.noche(escena, { arriba: '#081230', abajo: '#1f5a6b', niebla: '#1b3f58', cerca: 34, lejos: 120 });
+    kit.noche(escena, { arriba: '#081230', abajo: '#1f5a6b', niebla: '#2b5870', cerca: 38, lejos: 135, nubes: 0.25, aurora: '#2fe39a', luz: '#fff0d8', fuerza: 1.9, ambiente: '#a9c4ff', piso: '#5d6f92', relleno: 1.25 });
+    kit.horizonte(escena, { dentro: 43, y: -0.12, suelo: '#c4d6e8', textura: 'nieve', tipo: 'pinos', color: '#1c4a44', nieve: '#dfeaf5', cerca: 46, lejos: 60, cuantos: 46 });
     const NIEVE = '#eaf2fa', SOMBRA = '#c4d6e8', r = kit.azar(12), fijo = new THREE.Group();
     const pon = (o, x, y, z, ry = 0) => { o.position.set(x, y, z); o.rotation.y = ry; fijo.add(o); return o; };
 
-    fijo.add(kit.caja(90, 1, 90, SOMBRA, { y: -1.06 }), kit.caja(R * 2 + 1.4, 1, R * 2 + 1.4, NIEVE, { y: -1 }));
+    fijo.add(kit.caja(90, 1, 90, SOMBRA, { y: -1.06, textura: 'nieve' }), kit.caja(R * 2 + 1.4, 1, R * 2 + 1.4, NIEVE, { y: -1, textura: 'nieve' }));
     colisiones.push(kit.colision(0, -1, 0, 90, 1, 90));
     // Borde de bloques de nieve
     for (const s of [-1, 1]) {
@@ -25,14 +26,15 @@ export default {
     for (const [x, z, w, d] of [[-5, -3.6, 3, 0.9], [5, 3.6, 3, 0.9], [4.6, -5, 0.9, 3], [-4.6, 5, 0.9, 3], [0, 0, 2.2, 2.2]]) {
       pon(kit.caja(w, 1.05, d, NIEVE), x, 0, z); pon(kit.caja(w * 0.8, 0.25, d * 0.8, '#ffffff'), x, 1.05, z); colisiones.push(kit.colision(x, 0, z, w, 1.3, d));
     }
-    pon(kit.arbolNavidad(2.4), 0, 1.25, 0);
+    escena.add(kit.charcos([[0, 0, 4.6], [-8.2, -14, 3.6], [-3.8, -14, 3.6]], '#ffb45a', 0.42, 0.03));
+    { const a = kit.arbolNavidad(2.8); a.position.set(0, 1.25, 0); escena.add(a); }
 
     // Paisaje: cabaña, pinos nevados, bastones de caramelo, montañas
     const cab = new THREE.Group();
-    cab.add(kit.caja(7, 3, 5, '#7a4b2a'), kit.caja(1.3, 2.1, 0.1, '#4a2c18', { y: 0, z: 2.52 }));
+    cab.add(kit.caja(7, 3, 5, '#7a4b2a', { textura: 'madera' }), kit.caja(1.3, 2.1, 0.1, '#4a2c18', { y: 0, z: 2.52 }));
     for (const x of [-2.2, 2.2]) cab.add(kit.caja(1.3, 1.1, 0.1, C.dorado, { x, y: 1, z: 2.52, emisivo: '#ffb84d', intensidad: 1 }));
     for (let i = 0; i < 5; i++) cab.add(kit.caja(8 - i * 1.6, 0.5, 5.8, i === 4 ? '#ffffff' : NIEVE, { y: 3 + i * 0.5 }));
-    pon(cab, -6, 0, -18); fijo.add(kit.guirnalda([-9.6, 3.1, -14.9], [-2.4, 3.1, -14.9], 14));
+    { const c = kit.fusionar(cab); c.position.set(-6, 0, -18); escena.add(c); } fijo.add(kit.guirnalda([-9.6, 3.1, -14.9], [-2.4, 3.1, -14.9], 14));
     for (let i = 0; i < 38; i++) {
       const a = r() * 6.28, d = 16.5 + r() * 24, x = Math.cos(a) * d, z = Math.sin(a) * d;
       if (z > 11 || (Math.abs(x + 6) < 6 && z < -13 && z > -23)) continue;

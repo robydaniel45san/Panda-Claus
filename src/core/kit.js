@@ -16,17 +16,59 @@ export function azar(semilla = 1) {
   };
 }
 
+// Detalle de superficie calculado en la gráfica: no descarga imágenes ni suma dibujos. Se mide en metros
+// del objeto, así que no se estira, y de lejos se apaga para que no parpadee. Todas las texturas comparten
+// un solo programa y cambian por números, porque compilar uno por textura traba el arranque de la escena.
+//   pieza: ancho, alto, corrimiento entre filas, grosor de la junta    (ancho negativo = parada, como tablas)
+//   tono:  base, variación por pieza, oscuro de la junta, damero
+//   ruido: manchas (fuerza, frecuencia) y grano (fuerza, frecuencia; negativo = destellos)
+const SUPERFICIES = {
+  baldosa: [[1.5, 1.5, 0, 0.035], [0.93, 0.16, 0.66, 0.07], [0.06, 5, 0, 1]],
+  adoquin: [[1.1, 0.62, 0.5, 0.04], [0.84, 0.3, 0.55, 0], [0, 1, 0, 1]],
+  ladrillo: [[0.8, 0.32, 0.5, 0.022], [0.88, 0.22, 0.72, 0], [0, 1, 0, 1]],
+  madera: [[-3.4, 0.42, 0.37, 0.02], [0.86, 0.2, 0.6, 0], [0, 1, 0.05, 6]],
+  nieve: [[9e3, 9e3, 0, 0], [0.98, 0, 1, 0], [0.14, 0.5, -0.35, 14]],
+  tierra: [[9e3, 9e3, 0, 0], [0.97, 0, 1, 0], [0.3, 0.45, 0.1, 4]]
+};
+// Ruido suave de 64 x 64 compartido por suelos y cielo: leerlo cuesta mucho menos que calcularlo
+let ruidoT = null;
+function ruido() {
+  if (ruidoT) return ruidoT;
+  const r = azar(97), d = new Uint8Array(4096).map(() => r() * 256);
+  ruidoT = new THREE.DataTexture(d, 64, 64, THREE.RedFormat); ruidoT.wrapS = ruidoT.wrapT = THREE.RepeatWrapping;
+  ruidoT.magFilter = THREE.LinearFilter; ruidoT.minFilter = THREE.LinearMipmapLinearFilter; ruidoT.generateMipmaps = true; ruidoT.needsUpdate = true;
+  return ruidoT;
+}
+const SUAVE = 'uniform sampler2D ruidoT; float suaveS(vec2 q){ vec2 i=floor(q),f=fract(q); return texture2D(ruidoT,(i+.5+f*f*(3.-2.*f))/64.).r; }';
+function detallar(m, clase) {
+  const [pieza, tono, manchas] = SUPERFICIES[clase];
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { ruidoT: { value: ruido() }, sPieza: { value: new THREE.Vector4(...pieza) }, sTono: { value: new THREE.Vector4(...tono) }, sRuido: { value: new THREE.Vector4(...manchas) } });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSup; varying vec3 vCara;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSup=position; vCara=normal;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vSup; varying vec3 vCara; uniform vec4 sPieza,sTono,sRuido; ${SUAVE}
+      float azarS(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }`).replace('#include <color_fragment>', `#include <color_fragment>
+      { vec3 n=abs(vCara); vec2 u=n.y>.6?vSup.xz:(n.x>.6?vSup.zy:vSup.xy), fu=fwidth(u); float a=max(fu.x,fu.y), cerca=1.-smoothstep(.06,.3,a);
+        vec2 t=abs(sPieza.xy), p=(sPieza.x<0.?u.yx:u)/t; p.x+=mod(floor(p.y),2.)*sPieza.z; vec2 b=floor(p), d=min(fract(p),1.-fract(p))*t;
+        float mancha=suaveS(u*sRuido.y), g=azarS(floor(u*sRuido.w)+7.);
+        float k=sTono.x+azarS(b)*sTono.y+(mancha-.5)*sRuido.x+(sRuido.z<0.?-step(.985,g)*sRuido.z:(g-.5)*sRuido.z)*cerca;
+        k*=mix(1.,mix(sTono.z,1.,smoothstep(sPieza.w-a,sPieza.w+a,min(d.x,d.y))),cerca)*(1.-sTono.w*mod(b.x+b.y,2.)); diffuseColor.rgb*=k; }`);
+  };
+  m.customProgramCacheKey = () => 'panda-superficie';
+  return m;
+}
+
 // Cada nivel tiene su propio kit: así sus materiales y partículas mueren con él.
 export function crearKit() {
   const materiales = new Map();
   const texturas = new Map();
   const vivos = new Set();
 
-  function mat(color, { emisivo = null, intensidad = 1, rugosidad = 0.85 } = {}) {
-    const clave = `${color}|${emisivo}|${intensidad}|${rugosidad}`;
+  function mat(color, { emisivo = null, intensidad = 1, rugosidad = 0.85, textura = null } = {}) {
+    const clave = `${color}|${emisivo}|${intensidad}|${rugosidad}|${textura}`;
     if (!materiales.has(clave)) {
       const m = new THREE.MeshStandardMaterial({ color, roughness: rugosidad });
-      if (emisivo) { m.emissive = new THREE.Color(emisivo); m.emissiveIntensity = intensidad; }
+      if (emisivo) { m.emissive = new THREE.Color(emisivo); m.emissiveIntensity = intensidad; } else if (textura) detallar(m, textura);
       materiales.set(clave, m);
     }
     return materiales.get(clave);
@@ -229,24 +271,43 @@ export function crearKit() {
     return x;
   }
 
-  function noche(escena, { arriba = '#0b1330', abajo = '#3b3f78', niebla = '#1f2750', cerca = 40, lejos = 170, estrellas = 500, luna = true } = {}) {
+  // Cielo, estrellas, luna y luces. "nubes" va de 0 a 1 y "aurora" es un color.
+  // luz y fuerza: el sol o la luna. ambiente, piso y relleno: la luz que rebota del cielo y del suelo.
+  function noche(escena, { arriba = '#0b1330', abajo = '#3b3f78', niebla = '#1f2750', cerca = 40, lejos = 170, estrellas = 500, luna = true, nubes = 0.45, aurora = null, luz = '#cfdcff', fuerza = 2, ambiente = '#9db4ff', piso = '#4a3b52', relleno = 1.5 } = {}) {
     escena.fog = new THREE.Fog(niebla, cerca, lejos);
+    const reloj = { value: 0 };
     const cielo = new THREE.Mesh(new THREE.SphereGeometry(400, 24, 16), new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { a: { value: new THREE.Color(arriba) }, b: { value: new THREE.Color(abajo) } },
+      uniforms: { a: { value: new THREE.Color(arriba) }, b: { value: new THREE.Color(abajo) }, n: { value: escena.fog.color }, au: { value: new THREE.Color(aurora ?? '#000000') }, nub: { value: nubes }, t: reloj, ruidoT: { value: ruido() } },
       vertexShader: 'varying vec3 p; void main(){ p = position; vec4 q = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position,1.0); gl_Position = q.xyww; }',
-      fragmentShader: 'uniform vec3 a; uniform vec3 b; varying vec3 p; void main(){ float h = clamp(normalize(p).y*1.6+0.15,0.0,1.0); gl_FragColor = vec4(mix(b,a,h),1.0); }'
+      // El borde de abajo toma el color de la niebla: el suelo lejano se funde con el cielo sin raya
+      fragmentShader: `uniform vec3 a,b,n,au; uniform float nub,t; varying vec3 p;
+        float z(vec2 q){ vec3 w=fract(vec3(q.xyx)*.1031); w+=dot(w,w.yzx+33.33); return fract((w.x+w.y)*w.z); }
+        ${SUAVE}
+        void main(){ vec3 d=normalize(p); float h=clamp(d.y*1.6+.15,0.,1.); vec3 c=mix(b,a,h);
+          if(d.y>.0){ vec2 q=d.xz/(d.y+.22); float m=suaveS(q*1.3+t*.008)*.55+suaveS(q*2.9-t*.012)*.3+suaveS(q*6.1)*.15;
+            c=mix(c,mix(b,vec3(1),.22)*1.1,smoothstep(.48,.86,m)*nub*smoothstep(.02,.25,d.y)*(1.-h*.45));
+            ${aurora ? 'float v=suaveS(vec2(q.x*1.1+t*.03,t*.05))*.5+.16, f=exp(-pow((d.y-v*.75)*7.,2.)); c+=au*f*(.45+.55*suaveS(vec2(q.x*9.+t*.15,3.)));' : ''} }
+          ${luna ? 'c+=vec3(1.,.9,.7)*pow(max(dot(d,normalize(vec3(-130.,150.,-270.))),0.),60.)*.3;' : ''}
+          c=mix(n,c,smoothstep(-.01,.17,d.y)); c+=(z(gl_FragCoord.xy)-.5)*.006; gl_FragColor=vec4(c,1.); }`
     }));
-    cielo.frustumCulled = false; cielo.renderOrder = -10;
+    // Se pinta al final de lo opaco: solo cuesta donde de verdad se ve
+    cielo.frustumCulled = false; cielo.renderOrder = 10;
+    cielo.onBeforeRender = () => { reloj.value = performance.now() / 1000; };
     escena.add(cielo);
-    const r = azar(7), pos = [];
+    const r = azar(7), pos = [], tono = [], colores = ['#dfe8ff', '#ffffff', '#ffe9c4', '#bcd2ff'].map((c) => new THREE.Color(c));
     for (let i = 0; i < estrellas; i++) {
-      const u = r() * 6.283, v = 0.08 + r() * 0.9, c = Math.sqrt(1 - v * v);
-      pos.push(Math.cos(u) * c * 350, v * 350, Math.sin(u) * c * 350);
+      const u = r() * 6.283, v = 0.08 + r() * 0.9, c = Math.sqrt(1 - v * v), k = colores[i % 4], f = 0.35 + r() * r() * 1.3;
+      pos.push(Math.cos(u) * c * 350, v * 350, Math.sin(u) * c * 350); tono.push(k.r * f, k.g * f, k.b * f);
     }
     const lejano = new THREE.Group();
-    const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    lejano.add(new THREE.Points(geo, new THREE.PointsMaterial({ color: '#dfe8ff', size: 2, sizeAttenuation: false, fog: false })));
+    const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)).setAttribute('color', new THREE.Float32BufferAttribute(tono, 3));
+    const punto = new THREE.PointsMaterial({ size: 2, sizeAttenuation: false, fog: false, vertexColors: true });
+    punto.onBeforeCompile = (s) => {
+      s.uniforms.reloj = reloj;
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float reloj;').replace('#include <color_vertex>', '#include <color_vertex>\nvColor*=.72+.28*sin(reloj*(1.+fract(position.x)*2.)+position.z);').replace('gl_PointSize = size;', 'gl_PointSize = size*(.7+fract(position.y*3.7)*.9);');
+    };
+    lejano.add(new THREE.Points(geo, punto));
     if (luna) {
       const l = g(), ml = new THREE.MeshBasicMaterial({ color: '#fff1c4', fog: false });
       for (const [w, h] of [[26, 18], [18, 26], [22, 22]]) l.add(new THREE.Mesh(new THREE.BoxGeometry(w, h, 2), ml));
@@ -257,8 +318,8 @@ export function crearKit() {
     lejano.children[0].onBeforeRender = (_, __, cam) => lejano.position.setFromMatrixPosition(cam.matrixWorld);
     lejano.traverse((o) => { o.frustumCulled = false; });
     escena.add(lejano);
-    escena.add(new THREE.HemisphereLight('#9db4ff', '#4a3b52', 1.5));
-    const sol = new THREE.DirectionalLight('#cfdcff', 2.0);
+    escena.add(new THREE.HemisphereLight(ambiente, piso, relleno));
+    const sol = new THREE.DirectionalLight(luz, fuerza);
     sol.position.set(-18, 34, 16);
     sol.castShadow = true;
     sol.shadow.mapSize.set(2048, 2048);
@@ -266,6 +327,55 @@ export function crearKit() {
     sol.shadow.bias = -0.0006; sol.shadow.normalBias = 0.04;
     escena.add(sol, sol.target);
     return { sol };
+  }
+
+  // Charcos de luz bajo los faroles: [[x, z, radio], ...]. Todos en un solo dibujo.
+  let mancha = null;
+  function charcos(lista, color = '#ffb45a', fuerza = 0.5, y = 0) {
+    mancha ??= lienzo(64, 64, (c) => { const d = c.createRadialGradient(32, 32, 0, 32, 32, 32); d.addColorStop(0, '#fff'); d.addColorStop(0.35, '#777'); d.addColorStop(0.7, '#1c1c1c'); d.addColorStop(1, '#000'); c.fillStyle = d; c.fillRect(0, 0, 64, 64); });
+    const geos = lista.map(([x, z, r]) => new THREE.PlaneGeometry(r * 2, r * 2).rotateX(-Math.PI / 2).translate(x, y, z));
+    const m = new THREE.Mesh(mergeGeometries(geos), new THREE.MeshBasicMaterial({ color, map: mancha, transparent: true, opacity: fuerza, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+    m.renderOrder = 1; return m;
+  }
+
+  // Lo que hay más allá de la plaza: suelo hasta la niebla y un anillo de ciudad, montes o pinos.
+  function horizonte(escena, { y = -1, suelo = '#5a5048', textura = 'tierra', tipo = 'ciudad', color = '#3a3550', nieve = null, cerca = 62, lejos = 112, cuantos = 70, alto = 11, semilla = 5, hueco = null, dentro = 0 } = {}) {
+    // dentro: radio que ya tapa la plaza, para no pintar dos suelos en el mismo lugar
+    const piso = new THREE.Mesh((dentro ? new THREE.RingGeometry(dentro, 260, 48) : new THREE.CircleGeometry(260, 48)).rotateX(-Math.PI / 2), mat(suelo, { textura })); piso.position.y = y; piso.receiveShadow = true; escena.add(piso);
+    const r = azar(semilla), aux = new THREE.Object3D(), c = new THREE.Color(), cajas = [], luces = [];
+    for (let i = 0; i < cuantos; i++) {
+      const a = (i / cuantos) * 6.283 + r() * 0.06, d = cerca + r() * (lejos - cerca), x = Math.sin(a) * d, z = -Math.cos(a) * d, f = r();
+      if (hueco && hueco(x, z)) continue;
+      if (tipo === 'ciudad') {
+        const w = 5 + r() * 6, h = alto * (0.3 + f * f * 1.1); cajas.push([x, y, z, w, h, 5 + r() * 5, a, color, 0.8 + r() * 0.5]);
+        for (let k = 0; k < 7; k++) if (r() < 0.75) luces.push([x, y + 1 + r() * (h - 1.6), z, a, (r() - 0.5) * (w - 1)]);
+      } else {
+        const pino = tipo === 'pinos', w = pino ? 4 + r() * 2 : 22 + r() * 16, h = pino ? 6 + r() * 5 : alto * (0.7 + f), n = 5, paso = h / n;
+        for (let k = 0; k < n; k++) {
+          const e = 1 - k / n, b = y + paso * (k + (pino ? 0.35 : 0)), brillo = 0.85 + r() * 0.3;
+          cajas.push([x, b, z, w * e, paso + 0.05, w * e * (pino ? 1 : 0.8), a, nieve && !pino && k > n - 3 ? nieve : color, brillo]);
+          if (nieve && pino) cajas.push([x, b + paso * 0.82, z, w * e * 1.03, paso * 0.26, w * e * 1.03, a, nieve, 0.9]);
+        }
+      }
+    }
+    // Edificios, montes y ventanas van en una sola malla: un dibujo
+    const n = cajas.length, o = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), new THREE.MeshLambertMaterial(), n + luces.length);
+    cajas.forEach(([x, h0, z, w, h, d, a, col, f], i) => { aux.position.set(x, h0, z); aux.rotation.set(0, -a, 0); aux.scale.set(w, h, d); aux.updateMatrix(); o.setMatrixAt(i, aux.matrix); o.setColorAt(i, c.set(col).multiplyScalar(f)); });
+    luces.forEach(([x, h, z, a, lado], i) => { aux.rotation.set(0, -a, 0); aux.scale.set(0.7, 0.9, 0.2); aux.position.set(x + Math.cos(a) * lado - Math.sin(a) * 5.1, h, z + Math.sin(a) * lado + Math.cos(a) * 5.1); aux.updateMatrix(); o.setMatrixAt(n + i, aux.matrix); o.setColorAt(n + i, c.set('#ffc879').multiplyScalar(2.6)); });
+    o.frustumCulled = false; escena.add(o);
+  }
+
+  // Motas en el aire: nieve fina, luciérnagas o brasas. Se mueven en la gráfica, no en la CPU.
+  function motas(escena, { n = 90, color = '#ffd98a', tam = 0.16, ancho = 44, alto = 12, fondo = 34, caida = -0.25, vaiven = 1.2, titila = 1 } = {}) {
+    const r = azar(23), p = []; for (let i = 0; i < n; i++) p.push((r() - 0.5) * ancho, r() * alto, (r() - 0.5) * fondo);
+    const reloj = { value: 0 }, m = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(p, 3)), new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: reloj, c: { value: new THREE.Color(color) }, tam: { value: tam }, v: { value: new THREE.Vector4(alto, caida, vaiven, titila) }, px: { value: 1 } },
+      vertexShader: 'uniform float t,tam,px; uniform vec4 v; varying float a; void main(){ vec3 p=position; float f=fract(p.x*7.13)*6.283; p.y=mod(p.y-t*v.y*(.6+fract(p.z)*.8),v.x); p.x+=sin(t*.5+f)*v.z; p.z+=cos(t*.37+f*2.)*v.z; a=mix(1.,.35+.65*pow(.5+.5*sin(t*(1.+fract(p.y*.1))+f*3.),2.),v.w)*smoothstep(0.,1.,p.y)*smoothstep(v.x,v.x-1.5,p.y); vec4 q=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*q; gl_PointSize=min(tam*px*projectionMatrix[1][1]/-q.z,24.); }',
+      fragmentShader: 'uniform vec3 c; varying float a; void main(){ float d=length(gl_PointCoord-.5); gl_FragColor=vec4(c,a*smoothstep(.5,.1,d)); }'
+    }));
+    m.frustumCulled = false; const v2 = new THREE.Vector2();
+    m.onBeforeRender = (rr) => { reloj.value = performance.now() / 1000; m.material.uniforms.px.value = rr.getDrawingBufferSize(v2).y * 0.5; };
+    escena.add(m); return m;
   }
 
   const geoP = new THREE.BoxGeometry(0.14, 0.14, 0.14), aux = new THREE.Object3D();
@@ -295,5 +405,5 @@ export function crearKit() {
     }
   }
 
-  return { COLORES, azar, mat, caja, cilindro, esfera, colision, colisionDe, fusionar, regalo, arbolNavidad, palmera, toborochi, edificio, guirnalda, letrero, trineo, paraba, noche, estallido, actualizar };
+  return { COLORES, azar, mat, caja, cilindro, esfera, colision, colisionDe, fusionar, regalo, arbolNavidad, palmera, toborochi, edificio, guirnalda, letrero, trineo, paraba, noche, charcos, horizonte, motas, estallido, actualizar };
 }

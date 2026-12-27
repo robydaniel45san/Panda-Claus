@@ -10,9 +10,10 @@ export default {
   segundos: 75, musica: 'gaita',
   crear(ctx) {
     const { THREE, escena, kit, jugadores, colisiones, audio } = ctx;
-    kit.noche(escena, { arriba: '#ed9b9b', abajo: '#f7c7a2', niebla: '#efb6a5', cerca: 55, lejos: 160, estrellas: 0, luna: false });
+    kit.noche(escena, { arriba: '#ed9b9b', abajo: '#f7c7a2', niebla: '#efb6a5', cerca: 60, lejos: 175, estrellas: 0, luna: false, nubes: 0.75, luz: '#ffd9a0', fuerza: 2.6, ambiente: '#ffd9d0', piso: '#8f7a6a', relleno: 1.3 });
+    kit.horizonte(escena, { dentro: 19, y: -0.6, suelo: '#8fa572', tipo: 'montes', color: '#5b8a63', alto: 13, cerca: 66, lejos: 95, cuantos: 26 });
     const fijo = new THREE.Group(), poner = (o, x, y, z, ry = 0) => { o.position.set(x, y, z); o.rotation.y = ry; fijo.add(o); return o; };
-    fijo.add(kit.caja(52, 0.5, 40, '#c7b8a0', { y: -0.55 }), kit.caja(35, 0.16, 23, '#776f6b', { y: -0.22 }), kit.caja(11, 0.18, 7, '#d8c7ae', { y: -0.12 }));
+    fijo.add(kit.caja(52, 0.5, 40, '#d3b896', { y: -0.55, textura: 'baldosa' }), kit.caja(35, 0.16, 23, '#857a76', { y: -0.195, textura: 'adoquin' }), kit.caja(11, 0.18, 7, '#e0cba9', { y: -0.12, textura: 'baldosa' }));
     colisiones.push(kit.colision(0, -0.8, 0, 52, 0.5, 40));
     // Plaza central y casas de colores alrededor del circuito.
     poner(kit.caja(8.5, 0.35, 5.5, '#cbb38d'), 0, 0, 0);
@@ -27,7 +28,7 @@ export default {
     // Iglesia blanca, vendedores de hallacas y chocolate.
     const iglesia = new THREE.Group();
     iglesia.add(kit.caja(8, 7, 6, '#f4eee2'), kit.caja(10, 0.8, 7.8, '#fff8ee', { y: 7 }), kit.caja(2.1, 4, 0.25, '#d8c5aa', { y: 0, z: 3.12 }), kit.caja(2.2, 0.25, 0.25, '#d8c5aa', { y: 2.1, z: 3.28 }), kit.caja(0.22, 2, 0.22, '#d8c5aa', { x: 5.1, y: 7.6 }), kit.caja(2.2, 0.22, 0.22, '#d8c5aa', { x: 5.1, y: 8.5 }), kit.caja(0.22, 1.5, 0.22, '#d8c5aa', { x: 5.1, y: 8.5 }));
-    iglesia.scale.setScalar(0.6); poner(iglesia, 0, 0.3, -0.6);
+    iglesia.scale.setScalar(0.6); { const c = new THREE.Group(); c.add(iglesia); const m = kit.fusionar(c); m.position.set(0, 0.3, -0.6); escena.add(m); }
     for (let i = 0; i < 3; i++) {
       const v = new THREE.Group(), x = -4 + i * 4;
       v.add(kit.caja(2.8, 1.5, 1.5, i % 2 ? '#9c5542' : '#a66b43'), kit.caja(3, 0.18, 1.7, '#f0d8ad', { y: 1.5 }), kit.caja(3.1, 0.15, 1.8, i % 2 ? '#c4493e' : '#5c8b68', { y: 2.6 }));

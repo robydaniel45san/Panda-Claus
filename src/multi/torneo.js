@@ -37,9 +37,11 @@ export function crearTorneo({ abrir, salir }) {
 
   // ---------- Sala ----------
   function escenario({ escena, camara, kit, audio }) {
-    kit.noche(escena, { arriba: '#0d1a3f', abajo: '#53408a' });
-    escena.add(kit.caja(40, 0.5, 30, '#e9f1f8', { y: -0.5 }));
-    [[-7, -5], [7.4, -4], [-10, 1], [10.5, 2]].forEach(([x, z], i) => { const a = kit.arbolNavidad(4 + (i % 2)); a.position.set(x, 0, z); escena.add(a); });
+    kit.noche(escena, { arriba: '#0d1a3f', abajo: '#6b4a9e', niebla: '#3d3570', luz: '#ffe9cf', ambiente: '#b3b0ff', piso: '#6a5a80', relleno: 1.3, aurora: '#5a4bd6' });
+    kit.horizonte(escena, { y: -0.05, suelo: '#e4ebf6', textura: 'nieve', tipo: 'pinos', color: '#1f4d4a', nieve: '#e9f1f8', cerca: 24, lejos: 46, cuantos: 60, hueco: (x, z) => z > 6 });
+    kit.motas(escena, { n: 140, color: '#ffffff', tam: 0.1, ancho: 26, alto: 9, fondo: 16, caida: 0.6, vaiven: 0.5, titila: 0 });
+    escena.add(kit.charcos([[-7, -5, 4], [7.4, -4, 4.5], [-10, 1, 4], [10.5, 2, 4.5]], '#ffb45a', 0.4, 0));
+    [[-7, -5], [7.4, -4], [-10, 1], [10.5, 2]].forEach(([x, z], i) => { const a = kit.arbolNavidad( 4 + (i % 2)); a.position.set(x, 0, z); escena.add(a); });
     escena.add(kit.guirnalda([-9, 5.4, -3], [9, 5.4, -3], 26));
     camara.position.set(0, 3, 9.4); camara.lookAt(0, -0.1, 0);
     audio.musica('vuelo'); limpiar();
@@ -285,14 +287,14 @@ export function crearTorneo({ abrir, salir }) {
     crear(ctx) {
       const { escena, camara, kit, audio } = ctx;
       kit.noche(escena, { arriba: '#0d1a3f', abajo: '#7a3b6b' });
-      escena.add(kit.caja(44, 0.5, 30, '#e9f1f8', { y: -0.5 }));
+      kit.horizonte(escena, { y: -0.02, suelo: '#e4ebf6', textura: 'nieve', tipo: 'pinos', color: '#1f4d4a', nieve: '#e9f1f8', cerca: 26, lejos: 48, cuantos: 60, hueco: (x, z) => z > 6 });
       const total = PANDAS.map((p, i) => ({ i, puntos: chispas[i] })), orden = clasificar(total, 'puntos');
       const X = [0, -3.2, 3.2, 6.4], H = [2.2, 1.5, 1, 0.5], cajas = [kit.colision(0, -1, 0, 44, 1, 30)];
       const js = orden.map(({ j: { i }, lugar }, n) => {
         const h = H[lugar]; escena.add(kit.caja(2.6, h, 2.4, ['#ffc53d', '#cfd8e0', '#c08a55', '#64717f'][lugar], { x: X[n] })); cajas.push(kit.colision(X[n], 0, 0, 2.6, h, 2.4));
         const j = new Luchador(i, { humano: true, escena }); j.poner(X[n], h, 0, 0); if (!lugar) j.panda.ponerTraje(true); j.modo = lugar === 3 ? null : 'celebrar'; return j;
       });
-      [[-9, -4], [10, -4]].forEach(([x, z]) => { const a = kit.arbolNavidad(6); a.position.set(x, 0, z); escena.add(a); });
+      [[-9, -4], [10, -4]].forEach(([x, z]) => { const a = kit.arbolNavidad( 6); a.position.set(x, 0, z); escena.add(a); });
       audio.musica('vuelo'); audio.efecto('exito');
       limpiar(); const r = nodo('div', 'tarjeta', raiz);
       nodo('strong', '', r, `${orden.filter((o) => !o.lugar).map((o) => PANDAS[o.j.i].nombre).join(' y ')}: Panda Claus de este año`);

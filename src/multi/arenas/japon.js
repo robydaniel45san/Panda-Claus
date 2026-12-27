@@ -8,15 +8,17 @@ export default {
   segundos: 70, musica: 'matsuri',
   crear(ctx) {
     const { THREE, escena, kit, jugadores, colisiones, audio, hud } = ctx;
-    kit.noche(escena, { arriba: '#101d49', abajo: '#557ca1', niebla: '#657d9c', cerca: 40, lejos: 125, estrellas: 180, luna: false });
+    kit.noche(escena, { arriba: '#101d49', abajo: '#6d6bb0', niebla: '#565a92', cerca: 42, lejos: 140, estrellas: 220, luna: false, nubes: 0.6, luz: '#ffe3c2', fuerza: 1.7, ambiente: '#a9b2f5', piso: '#5b4560', relleno: 1.35 });
+    kit.horizonte(escena, { dentro: 14, y: -0.45, suelo: '#3b4460', tipo: 'ciudad', color: '#3c4070', alto: 17, cuantos: 84, semilla: 21 });
+    kit.motas(escena, { n: 130, color: '#eaf4ff', tam: 0.13, ancho: 30, alto: 12, fondo: 46, caida: 0.7, vaiven: 0.6, titila: 0 });
     const fijo = new THREE.Group(), poner = (o, x, y, z, ry = 0) => { o.position.set(x, y, z); o.rotation.y = ry; fijo.add(o); return o; };
-    fijo.add(kit.caja(30, 0.35, 58, '#536477', { y: -0.37 }), kit.caja(9.2, 0.2, 38, '#aebfce', { y: -0.18 }));
+    fijo.add(kit.caja(30, 0.35, 58, '#5f6880', { y: -0.37, textura: 'adoquin' }), kit.caja(9.2, 0.2, 38, '#b9b6c4', { y: -0.18, textura: 'baldosa' }));
     colisiones.push(kit.colision(0, -0.55, 0, 30, 0.35, 58));
     // Calle comercial, tiendas con cortinas noren y faroles.
     for (const s of [-1, 1]) {
       for (let n = 0; n < 5; n++) {
         const z = -22 + n * 10, c = ['#b64d50', '#d5a85f', '#536c8a', '#80668f', '#49817c'][n];
-        poner(kit.caja(5.6, 4.2, 6.7, c), s * 8.8, 0, z);
+        poner(kit.caja(5.6, 4.2, 6.7, c, { textura: 'madera' }), s * 8.8, 0, z);
         poner(kit.caja(5.9, 0.45, 7, '#26354c'), s * 8.8, 4.2, z);
         poner(kit.caja(3.8, 1.7, 0.18, '#e8e1d1', { emisivo: '#f7e7ba', intensidad: 0.55 }), s * 8.8, 1.6, z + 3.45);
         for (let k = -1; k <= 1; k++) poner(kit.caja(0.85, 1.55, 0.12, k === 0 ? '#243a59' : '#344d69', { x: s * 8.8 + k * 0.9, y: 2.05, z: z + 3.58 }), s * 8.8 + k * 0.9, 2.05, z + 3.58);
