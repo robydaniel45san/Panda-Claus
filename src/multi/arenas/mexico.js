@@ -1,3 +1,4 @@
+import { decorarMexico } from '../decorado.js';
 // Posada en el patio: romper la piñata y juntar la fruta.
 export default {
   id: 'mexico', pais: 'México', titulo: 'La piñata', lugar: [-99, 19],
@@ -8,6 +9,7 @@ export default {
   segundos: 60, musica: 'posada',
   crear(ctx) {
     const { THREE, escena, kit, jugadores, colisiones } = ctx;
+    kit.vestir({ teja: '#b5532f', revoque: ['#f0c89a', '#e8b78a', '#9b593a', '#c9704a'], madera: ['#754535', '#6b3d2c', '#5e3b2a', '#a8733f', '#4b3028'] });
     kit.noche(escena, { arriba: '#11152e', abajo: '#753b51', niebla: '#5b3650', cerca: 42, lejos: 150, nubes: 0.5, luz: '#ffe8cc', fuerza: 2.1, ambiente: '#b4a6ea', piso: '#6b5560', relleno: 1.3 });
     kit.horizonte(escena, { dentro: 15, y: -0.95, suelo: '#6d4a3c', tipo: 'ciudad', color: '#5d3450', alto: 12, semilla: 31 });
     kit.motas(escena, { n: 60, color: '#ffc05a', tam: 0.17, ancho: 30, alto: 8, fondo: 26 });
@@ -52,6 +54,7 @@ export default {
     for (const [x, c] of [[-1.7, '#d1a45c'], [0, '#f4dfbd'], [1.7, '#79995d']]) {
       poner(kit.caja(0.9, 1.7, 0.7, c), x, 1.6, -12.4); poner(kit.esfera(0.34, '#efc38f'), x, 3.3, -12.4);
     }
+    decorarMexico(kit, fijo);
     kit.fusionar(fijo); escena.add(fijo);
 
     // Piñata móvil de siete picos, con cuerda y flecos de papel.

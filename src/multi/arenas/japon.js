@@ -1,3 +1,4 @@
+import { decorarJapon } from '../decorado.js';
 // Daruma-san ga koronda: avanza por la calle cuando Daruma mira al otro lado.
 export default {
   id: 'japon', pais: 'Japón', titulo: 'Daruma-san ga koronda', lugar: [139, 36],
@@ -8,6 +9,7 @@ export default {
   segundos: 70, musica: 'matsuri',
   crear(ctx) {
     const { THREE, escena, kit, jugadores, colisiones, audio, hud } = ctx;
+    kit.vestir({ teja: '#26354c', nieve: '#eef4fb', madera: ['#5a3a30', '#6d463e', '#735044', '#a8733f'], ladrillo: '#9aa3b8' });
     kit.noche(escena, { arriba: '#101d49', abajo: '#6d6bb0', niebla: '#565a92', cerca: 42, lejos: 140, estrellas: 220, luna: false, nubes: 0.6, luz: '#ffe3c2', fuerza: 1.7, ambiente: '#a9b2f5', piso: '#5b4560', relleno: 1.35 });
     kit.horizonte(escena, { dentro: 14, y: -0.45, suelo: '#3b4460', tipo: 'ciudad', color: '#3c4070', alto: 17, cuantos: 84, semilla: 21 });
     kit.motas(escena, { n: 130, color: '#eaf4ff', tam: 0.13, ancho: 30, alto: 12, fondo: 46, caida: 0.7, vaiven: 0.6, titila: 0 });
@@ -53,6 +55,7 @@ export default {
     daruma.add(kit.caja(1.1, 0.24, 0.2, NEGRO, { y: 2.2, z: 2.55 }), kit.caja(1.6, 0.8, 0.25, ORO, { y: 0.7, z: 2.2, emisivo: ORO, intensidad: 0.4 }), kit.caja(1.8, 1.4, 0.2, ORO, { y: 2.2, z: -2.45, emisivo: ORO, intensidad: 0.3 }));
     // Va fuera de "fijo": tiene que poder darse vuelta
     kit.fusionar(daruma); daruma.position.set(0, 0, -28); daruma.scale.setScalar(1.35); daruma.rotation.y = Math.PI; escena.add(daruma);
+    decorarJapon(kit, fijo);
     kit.fusionar(fijo); escena.add(fijo);
 
     const inicioZ = 20, metaZ = -22, largo = inicioZ - metaZ, random = kit.azar(29);

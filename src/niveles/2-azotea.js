@@ -1,4 +1,5 @@
 import { crearTaller } from './comun/taller.js';
+import { crearCatedral } from '../modelos/crucenos.js';
 import { crearUtileria } from './comun/utileria.js';
 import { modelo } from '../modelos/modelos.js';
 
@@ -45,6 +46,7 @@ export default {
     const { THREE, escena, camara, input, hud, audio, kit, estado } = ctx;
     const { caja, cilindro, esfera, colision, letrero, COLORES: C } = kit;
     const { grupo, poner, brillo, soldar, torres, crearFuegos, reflejos, titilar } = crearTaller(kit);
+    kit.vestir({ asfalto: ['#1d212c', '#2b3648'], baldosa: '#4d5668', teja: '#a3433c', revoque: Object.values(AZOTEAS).flatMap((a) => [a.piso, `#${new THREE.Color(a.piso).multiplyScalar(0.62).getHexString()}`]) });
     const azar = kit.azar(2140), P = AZOTEAS.panda.y;
     estado.piezas = 0;
     audio.musica('azotea');
@@ -75,20 +77,22 @@ export default {
       if (enCalle(x, z, 9)) continue;
       lejos.push({ x, z, w, d, h: 8 + azar() * azar() * 44, color: TONOS[i % 6] });
     }
+    // Nada tapa la catedral desde las azoteas
+    for (let i = lejos.length - 1; i >= 0; i--) if (Math.hypot(lejos[i].x + 28, lejos[i].z + 70) < 25) lejos.splice(i, 1);
     escena.add(torres(lejos));
     lejos.forEach((e, i) => { if (e.h > 24) ciudad.add(caja(0.3, 5, 0.3, '#8792a8', { x: e.x, y: e.h, z: e.z, sombra: false }), caja(0.6, 0.6, 0.6, C.rojo, { x: e.x, y: e.h + 5, z: e.z, ...brillo('#ff4a4a', 2) })); else if (i % 3 === 0) ciudad.add(caja(e.w + 0.6, 0.5, e.d + 0.6, '#b5532f', { x: e.x, y: e.h, z: e.z, sombra: false })); });
     for (let k = -66; k <= 66; k += 11) {
       poner(ciudad, k % 2 ? kit.palmera(6.5) : kit.toborochi(6.5), -28, 0, k); poner(ciudad, k % 2 ? kit.toborochi(6) : kit.palmera(7), 29, 0, k + 4);
       ciudad.add(caja(0.2, 5, 0.2, '#596477', { x: -17.7, z: k + 5, sombra: false }), caja(0.7, 0.3, 0.7, C.dorado, { x: -17.7, y: 5, z: k + 5, ...brillo('#ffd98a', 2.2) }));
     }
-    // Catedral: dos torres de ladrillo iluminadas
-    const catedral = poner(ciudad, grupo(), -34, 0, -84, 0.35), LAD = '#b5532f', LAD2 = '#8e3f24';
-    catedral.add(caja(26, 15, 20, LAD, { z: -10 }), caja(27, 1, 21, '#e8d6b8', { y: 15, z: -10 }), caja(12, 5, 1, LAD2, { y: 15.5, z: 0 }), caja(4, 8, 0.6, HUECO, { z: 0.2, ...brillo('#ffb35c', 1.1) }));
-    for (const x of [-12, 12]) {
-      catedral.add(caja(8, 26, 8, LAD, { x }), caja(8.8, 0.9, 8.8, '#e8d6b8', { x, y: 17 }), caja(8.8, 0.9, 8.8, '#e8d6b8', { x, y: 25.6 }), caja(6, 7, 6, LAD, { x, y: 26.5 }), caja(6.8, 0.8, 6.8, '#e8d6b8', { x, y: 33.5 }), caja(4, 3, 4, LAD2, { x, y: 34.3 }), caja(2, 3, 2, LAD2, { x, y: 37.3 }), caja(0.4, 3, 0.4, C.dorado, { x, y: 40.3, ...brillo(C.dorado, 1.6) }), caja(1.6, 0.4, 0.4, C.dorado, { x, y: 41.8, ...brillo(C.dorado, 1.6) }));
-      for (const y of [6, 19, 27.6]) catedral.add(caja(2, 4.4, 0.4, HUECO, { x, y, z: y > 26 ? 2.95 : 3.95, ...brillo('#ffb35c', 1.2) }));
-    }
-    catedral.add(caja(3.4, 3.4, 0.4, '#fff3cf', { x: 12, y: 21, z: 4.2, ...brillo('#fff3cf', 1.1) }), caja(0.3, 1.3, 0.2, C.oscuro, { x: 12, y: 22.6, z: 4.5 }), caja(1, 0.3, 0.2, C.oscuro, { x: 12.4, y: 22.5, z: 4.5 }));
+    // Veredas y luz de los faroles, vistas desde arriba
+    for (const x of [-27, -17, 18, 28]) ciudad.add(caja(2.4, 0.14, 420, '#4d5668', { x, sombra: false }));
+    const pozos = []; for (let k = -61; k <= 71; k += 11) pozos.push([-18.6, k, 7], [20, k + 5, 6]); for (let k = -80; k <= 80; k += 16) pozos.push([k, -38, 7], [k, 24, 7]);
+    escena.add(kit.charcos(pozos, '#ffb866', 0.5, 0.2));
+    kit.horizonte(escena, { suelo: null, y: 0, cerca: 150, lejos: 178, cuantos: 90, alto: 27, color: '#6a62ad', semilla: 4 });
+    // Catedral de San Lorenzo, la misma de la plaza en Bolivia
+    const catedral = poner(ciudad, crearCatedral(kit), -34, 0, -84, 0.35); catedral.scale.setScalar(1.5);
+    ciudad.add(caja(52, 0.12, 40, '#4d5668', { x: -28, y: 0, z: -70, sombra: false }));
     // Árbol gigante de la plaza
     const arbolote = poner(ciudad, grupo(), 48, 0, -74);
     for (let i = 0; i < 11; i++) {

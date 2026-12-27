@@ -23,13 +23,22 @@ export function azar(semilla = 1) {
 //   tono:  base, variación por pieza, oscuro de la junta, damero
 //   ruido: manchas (fuerza, frecuencia) y grano (fuerza, frecuencia; negativo = destellos)
 const SUPERFICIES = {
+  liso: [[9e3, 9e3, 0, 0], [1, 0, 1, 0], [0.1, 0.35, 0, 1]],
   baldosa: [[1.5, 1.5, 0, 0.035], [0.93, 0.16, 0.66, 0.07], [0.06, 5, 0, 1]],
   adoquin: [[1.1, 0.62, 0.5, 0.04], [0.84, 0.3, 0.55, 0], [0, 1, 0, 1]],
   ladrillo: [[0.8, 0.32, 0.5, 0.022], [0.88, 0.22, 0.72, 0], [0, 1, 0, 1]],
   madera: [[-3.4, 0.42, 0.37, 0.02], [0.86, 0.2, 0.6, 0], [0, 1, 0.05, 6]],
   nieve: [[9e3, 9e3, 0, 0], [0.98, 0, 1, 0], [0.14, 0.5, -0.35, 14]],
-  tierra: [[9e3, 9e3, 0, 0], [0.97, 0, 1, 0], [0.3, 0.45, 0.1, 4]]
+  tierra: [[9e3, 9e3, 0, 0], [0.97, 0, 1, 0], [0.3, 0.45, 0.1, 4]],
+  asfalto: [[9e3, 9e3, 0, 0], [0.98, 0, 1, 0], [0.42, 0.2, 0.3, 9]],
+  pasto: [[9e3, 9e3, 0, 0], [0.95, 0, 1, 0], [0.55, 0.6, 0.4, 5]],
+  revoque: [[9e3, 9e3, 0, 0], [0.98, 0, 1, 0], [0.2, 0.7, 0.05, 9]],
+  teja: [[0.38, 0.62, 0.5, 0.045], [0.8, 0.36, 0.5, 0], [0.12, 0.6, 0, 1]],
+  parquet: [[-1.7, 0.27, 0.41, 0.012], [0.82, 0.3, 0.6, 0], [0.1, 0.6, 0.05, 8]],
+  panel: [[2.2, 1.3, 0, 0.03], [0.96, 0.08, 0.6, 0], [0.08, 0.5, 0, 1]],
+  alfombra: [[0.3, 0.3, 0.5, 0.03], [0.88, 0.2, 0.85, 0], [0.08, 0.8, 0.1, 12]]
 };
+const CLASES = Object.keys(SUPERFICIES), TABLA = CLASES.flatMap((k) => SUPERFICIES[k].map((v) => new THREE.Vector4(...v)));
 // Ruido suave de 64 x 64 compartido por suelos y cielo: leerlo cuesta mucho menos que calcularlo
 let ruidoT = null;
 function ruido() {
@@ -40,19 +49,25 @@ function ruido() {
   return ruidoT;
 }
 const SUAVE = 'uniform sampler2D ruidoT; float suaveS(vec2 q){ vec2 i=floor(q),f=fract(q); return texture2D(ruidoT,(i+.5+f*f*(3.-2.*f))/64.).r; }';
-function detallar(m, clase) {
-  const [pieza, tono, manchas] = SUPERFICIES[clase];
+// La clase sale del material o, si varias piezas se unieron en una malla con color por vértice, del atributo "clase".
+// Además oscurece el pie de las paredes: asienta casas y muebles en el suelo sin calcular sombras de más.
+function detallar(m, clase = 'liso') {
+  const base = { value: CLASES.indexOf(clase) };
+  m.userData.clase = base.value;
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { ruidoT: { value: ruido() }, sPieza: { value: new THREE.Vector4(...pieza) }, sTono: { value: new THREE.Vector4(...tono) }, sRuido: { value: new THREE.Vector4(...manchas) } });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSup; varying vec3 vCara;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSup=position; vCara=normal;');
+    Object.assign(s.uniforms, { ruidoT: { value: ruido() }, tabla: { value: TABLA }, claseM: base });
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+      attribute float clase; uniform float claseM; uniform vec4 tabla[${TABLA.length}]; varying vec3 vSup; varying vec4 vCara; flat varying vec4 sPieza,sTono,sRuido;`).replace('#include <begin_vertex>', `#include <begin_vertex>
+      vSup=position; vCara=vec4(normal,(modelMatrix*vec4(position,1.)).y); { int c=int(clase+claseM+.5)*3; sPieza=tabla[c]; sTono=tabla[c+1]; sRuido=tabla[c+2]; }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vSup; varying vec3 vCara; uniform vec4 sPieza,sTono,sRuido; ${SUAVE}
+      varying vec3 vSup; varying vec4 vCara; flat varying vec4 sPieza,sTono,sRuido; ${SUAVE}
       float azarS(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }`).replace('#include <color_fragment>', `#include <color_fragment>
-      { vec3 n=abs(vCara); vec2 u=n.y>.6?vSup.xz:(n.x>.6?vSup.zy:vSup.xy), fu=fwidth(u); float a=max(fu.x,fu.y), cerca=1.-smoothstep(.06,.3,a);
+      { vec3 n=abs(vCara.xyz); vec2 u=n.y>.6?vSup.xz:(n.x>.6?vSup.zy:vSup.xy), fu=fwidth(u); float a=max(fu.x,fu.y), cerca=1.-smoothstep(.06,.3,a);
         vec2 t=abs(sPieza.xy), p=(sPieza.x<0.?u.yx:u)/t; p.x+=mod(floor(p.y),2.)*sPieza.z; vec2 b=floor(p), d=min(fract(p),1.-fract(p))*t;
         float mancha=suaveS(u*sRuido.y), g=azarS(floor(u*sRuido.w)+7.);
         float k=sTono.x+azarS(b)*sTono.y+(mancha-.5)*sRuido.x+(sRuido.z<0.?-step(.985,g)*sRuido.z:(g-.5)*sRuido.z)*cerca;
-        k*=mix(1.,mix(sTono.z,1.,smoothstep(sPieza.w-a,sPieza.w+a,min(d.x,d.y))),cerca)*(1.-sTono.w*mod(b.x+b.y,2.)); diffuseColor.rgb*=k; }`);
+        k*=mix(1.,mix(sTono.z,1.,smoothstep(sPieza.w-a,sPieza.w+a,min(d.x,d.y))),cerca)*(1.-sTono.w*mod(b.x+b.y,2.));
+        if(n.y<.6) k*=mix(.66,1.,smoothstep(-.1,1.5,vCara.w)); diffuseColor.rgb*=k; }`);
   };
   m.customProgramCacheKey = () => 'panda-superficie';
   return m;
@@ -64,7 +79,14 @@ export function crearKit() {
   const texturas = new Map();
   const vivos = new Set();
 
-  function mat(color, { emisivo = null, intensidad = 1, rugosidad = 0.85, textura = null } = {}) {
+  // vestir({ teja: ['#b5532f'], asfalto: [...] }): desde ahí, toda pieza de ese color lleva esa superficie.
+  const trajes = new Map();
+  function vestir(mapa) { for (const [t, cs] of Object.entries(mapa)) for (const x of [cs].flat()) trajes.set(x.toLowerCase(), t); }
+  // Material para mallas unidas con color por vértice. Con el atributo "clase" (claseDe) conserva cada superficie.
+  const colores = (opc = {}) => detallar(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, ...opc }));
+  const claseDe = (m) => m.userData.clase ?? 0;
+
+  function mat(color, { emisivo = null, intensidad = 1, rugosidad = 0.85, textura = trajes.get(String(color).toLowerCase()) ?? null } = {}) {
     const clave = `${color}|${emisivo}|${intensidad}|${rugosidad}|${textura}`;
     if (!materiales.has(clave)) {
       const m = new THREE.MeshStandardMaterial({ color, roughness: rugosidad });
@@ -134,16 +156,19 @@ export function crearKit() {
   }
 
   function arbolNavidad(altura = 3) {
-    const a = altura, x = g(caja(a * 0.12, a * 0.18, a * 0.12, '#6b4226'));
-    const pisos = 5, luces = [COLORES.rojo, COLORES.dorado, '#4db4ff', COLORES.rosa];
+    const a = altura, chico = a < 1.6, pisos = chico ? 4 : 7, x = g(caja(a * 0.1, a * 0.16, a * 0.1, '#6b4226'));
+    const luces = [COLORES.rojo, COLORES.dorado, '#4db4ff', COLORES.rosa], alto = 0.8 / pisos;
+    if (!chico) x.add(caja(a * 0.2, a * 0.07, a * 0.2, '#a8432f'), caja(a * 0.22, a * 0.02, a * 0.22, '#c9604a', { y: a * 0.07 }));
     for (let i = 0; i < pisos; i++) {
-      const w = a * 0.62 * (1 - i / (pisos + 0.4)), y = a * (0.16 + i * 0.15);
-      x.add(caja(w, a * 0.15, w, i % 2 ? '#1c7a45' : '#1f8a4e', { y }));
-      for (let k = 0; k < 8; k++) {
-        const ang = (k / 8) * Math.PI * 2 + i, s = a * 0.035;
-        const cx = Math.max(-1, Math.min(1, Math.cos(ang) * 1.42)) * w / 2, cz = Math.max(-1, Math.min(1, Math.sin(ang) * 1.42)) * w / 2;
-        const c = luces[(k + i) % 4];
-        x.add(caja(s, s, s, c, { x: cx, y: y + a * 0.03, z: cz, emisivo: c, intensidad: 1.6 }));
+      const w = a * 0.62 * (1 - i / (pisos + 0.5)), y = a * (0.13 + i * alto);
+      // Cada piso: ramas anchas y oscuras abajo, cuerpo claro arriba, girado un poco para que no se vea recto
+      const rama = g(caja(w, a * alto * 0.42, w, i % 2 ? '#14603a' : '#176a40'), caja(w * 0.8, a * alto * 0.66, w * 0.8, i % 2 ? '#1f8a4e' : '#259a58', { y: a * alto * 0.36 }));
+      if (!chico) for (const s of [-1, 1]) rama.add(caja(w * 0.42, a * alto * 0.34, w * 1.12, '#176a40', { x: s * w * 0.2 }), caja(w * 1.12, a * alto * 0.34, w * 0.42, '#14603a', { z: s * w * 0.2 }));
+      rama.position.y = y; rama.rotation.y = i * 0.34; x.add(rama);
+      const n = chico ? 5 : 9 - (i >> 1);
+      for (let k = 0; k < n; k++) {
+        const ang = (k / n) * 6.283 + i * 0.8, s = a * (k % 3 ? 0.026 : 0.036), c = luces[(k + i) % 4], m = Math.max(Math.abs(Math.cos(ang)), Math.abs(Math.sin(ang)));
+        rama.add(caja(s, s, s, c, { x: (Math.cos(ang) / m) * w * 0.53, y: a * alto * (0.02 + 0.2 * (k % 2)), z: (Math.sin(ang) / m) * w * 0.53, emisivo: c, intensidad: 1.6 }));
       }
     }
     const e = { emisivo: COLORES.dorado, intensidad: 2 };
@@ -152,28 +177,36 @@ export function crearKit() {
   }
 
   function palmera(altura = 5) {
-    const x = g(), n = 6;
-    for (let i = 0; i < n; i++) x.add(caja(0.34 - i * 0.02, altura / n + 0.02, 0.34 - i * 0.02, i % 2 ? '#8a6844' : '#7a5a3a', { x: Math.sin(i * 0.35) * 0.14, y: (i * altura) / n }));
-    for (let k = 0; k < 8; k++) {
-      const hoja = g(), c = k % 2 ? '#2f9e56' : '#27874a';
-      hoja.add(caja(0.34, 0.1, 1.1, c, { z: 0.55 }), caja(0.3, 0.1, 0.8, c, { z: 1.4, y: -0.22 }), caja(0.2, 0.1, 0.5, c, { z: 1.95, y: -0.55 }));
-      hoja.rotation.y = (k / 8) * Math.PI * 2;
-      hoja.position.set(0.14, altura, 0);
-      x.add(hoja);
-    }
-    x.add(caja(0.2, 0.2, 0.2, '#6b4226', { x: 0.3, y: altura - 0.25 }), caja(0.2, 0.2, 0.2, '#6b4226', { x: -0.05, y: altura - 0.25, z: 0.2 }));
+    const x = g(), n = Math.max(6, Math.round(altura / 0.8));
+    const cx = (i) => Math.sin((i / n) * 2.1) * 0.16;
+    for (let i = 0; i < n; i++) { const w = 0.36 - (i / n) * 0.12; x.add(caja(w, altura / n + 0.02, w, i % 2 ? '#8a6844' : '#77583a', { x: cx(i), y: (i * altura) / n }), caja(w + 0.07, 0.07, w + 0.07, '#5f452c', { x: cx(i), y: ((i + 1) * altura) / n - 0.06 })); }
+    // Cada hoja es un arco de tramos inclinados que se afina y cae
+    const hoja = (ang, largo, sube, c) => {
+      const h = g(); let y = 0, z = 0.05;
+      for (let k = 0; k < 4; k++) {
+        const pend = sube - k * 0.42, l = largo * (0.32 - k * 0.03), b = caja([0.3, 0.44, 0.38, 0.2][k], 0.07, l + 0.06, c, { y: y + (Math.sin(pend) * l) / 2, z: z + (Math.cos(pend) * l) / 2 });
+        b.rotation.x = -pend; h.add(b); y += Math.sin(pend) * l; z += Math.cos(pend) * l;
+      }
+      h.rotation.y = ang; h.position.set(cx(n), altura, 0); x.add(h);
+    };
+    for (let k = 0; k < 8; k++) hoja((k / 8) * 6.283, 2.5, 0.45, k % 2 ? '#2f9e56' : '#27874a');
+    for (let k = 0; k < 5; k++) hoja((k / 5) * 6.283 + 0.4, 1.7, 1.05, '#46b56a');
+    for (const [a, b] of [[0.2, 0], [-0.12, 0.17], [-0.05, -0.2]]) x.add(caja(0.2, 0.22, 0.2, '#6b4226', { x: cx(n) + a, y: altura - 0.3, z: b }));
     return fusionar(x);
   }
 
   // Toborochi: el árbol panzón de flores rosadas, símbolo de Santa Cruz.
   function toborochi(altura = 5) {
-    const a = altura, r = azar(Math.round(a * 100)), x = g(
-      caja(a * 0.13, a * 0.12, a * 0.13, '#8d9a6b'), caja(a * 0.22, a * 0.26, a * 0.22, '#98a676', { y: a * 0.1 }),
-      caja(a * 0.13, a * 0.2, a * 0.13, '#8d9a6b', { y: a * 0.36 }));
-    for (let k = 0; k < 13; k++) {
-      const s = a * (0.16 + r() * 0.14), ang = r() * 6.28, d = a * r() * 0.3;
-      x.add(caja(s, s * 0.7, s, k % 4 === 0 ? '#fbd0e2' : k % 3 ? COLORES.rosa : '#e06a9f', { x: Math.cos(ang) * d, y: a * (0.55 + r() * 0.25), z: Math.sin(ang) * d }));
-    }
+    const a = altura, r = azar(Math.round(a * 100)), x = g();
+    // Tronco de botella: anillos de dos cajas cruzadas, con espinas
+    const perfil = [0.17, 0.2, 0.235, 0.24, 0.215, 0.17, 0.125, 0.1], h = a * 0.068;
+    perfil.forEach((p, i) => { const w = p * a, c = i % 2 ? '#93a06c' : '#a1ae7b'; x.add(caja(w, h + 0.01, w * 0.68, c, { y: i * h }), caja(w * 0.68, h + 0.01, w, c, { y: i * h })); });
+    for (let k = 0; k < 18; k++) { const i = 1 + (k % 6), w = perfil[i] * a * 0.5, l = k % 4, u = (r() - 0.5) * w; x.add(caja(a * 0.016, a * 0.016, a * 0.016, '#5f6a45', { x: l === 0 ? w : l === 1 ? -w : u, y: i * h + r() * h * 0.7, z: l === 2 ? w : l === 3 ? -w : u })); }
+    for (let k = 0; k < 4; k++) { const b = caja(a * 0.05, a * 0.24, a * 0.05, '#8d9a6b', { y: a * 0.5 }); b.rotation.set(Math.cos(k * 1.57) * 0.7, 0, Math.sin(k * 1.57) * 0.7); x.add(b); }
+    // Copa en tres pisos: abajo en sombra, arriba clara
+    const piso = (n, y, radio, tam, cs) => { for (let k = 0; k < n; k++) { const s = a * tam * (0.8 + r() * 0.45), an = (k / n) * 6.283 + r() * 0.5, d = a * radio * (0.75 + r() * 0.35); x.add(caja(s, s * 0.62, s, cs[k % cs.length], { x: Math.cos(an) * d, y: a * (y + r() * 0.05), z: Math.sin(an) * d })); } };
+    piso(9, 0.6, 0.27, 0.17, ['#c9548a', '#d9659b']); piso(8, 0.68, 0.22, 0.18, [COLORES.rosa, '#e67fae', '#f7a9c9']); piso(6, 0.77, 0.12, 0.17, [COLORES.rosa, '#fbd0e2']); piso(1, 0.68, 0, 0.3, ['#d9659b']); piso(2, 0.86, 0.05, 0.13, ['#fbd0e2', '#fde4ee']);
+    for (let k = 0; k < 9; k++) { const an = r() * 6.283, d = a * (0.14 + r() * 0.24); x.add(caja(0.12, 0.02, 0.12, k % 2 ? '#fbd0e2' : COLORES.rosa, { x: Math.cos(an) * d, y: 0.03, z: Math.sin(an) * d, sombra: false })); }
     return fusionar(x);
   }
 
@@ -339,16 +372,18 @@ export function crearKit() {
   }
 
   // Lo que hay más allá de la plaza: suelo hasta la niebla y un anillo de ciudad, montes o pinos.
-  function horizonte(escena, { y = -1, suelo = '#5a5048', textura = 'tierra', tipo = 'ciudad', color = '#3a3550', nieve = null, cerca = 62, lejos = 112, cuantos = 70, alto = 11, semilla = 5, hueco = null, dentro = 0 } = {}) {
+  function horizonte(escena, { y = -1, suelo = '#5a5048', textura = 'tierra', tipo = 'ciudad', color = '#3a3550', nieve = null, cerca = 62, lejos = 112, cuantos = 70, alto = 11, semilla = 5, hueco = null, dentro = 0, puntos = null } = {}) {
     // dentro: radio que ya tapa la plaza, para no pintar dos suelos en el mismo lugar
-    const piso = new THREE.Mesh((dentro ? new THREE.RingGeometry(dentro, 260, 48) : new THREE.CircleGeometry(260, 48)).rotateX(-Math.PI / 2), mat(suelo, { textura })); piso.position.y = y; piso.receiveShadow = true; escena.add(piso);
+    // suelo null: sin suelo. puntos: [[x, z, giro], ...] en vez del anillo
+    if (suelo) { const piso = new THREE.Mesh((dentro ? new THREE.RingGeometry(dentro, 260, 48) : new THREE.CircleGeometry(260, 48)).rotateX(-Math.PI / 2), mat(suelo, { textura })); piso.position.y = y; piso.receiveShadow = true; escena.add(piso); }
     const r = azar(semilla), aux = new THREE.Object3D(), c = new THREE.Color(), cajas = [], luces = [];
-    for (let i = 0; i < cuantos; i++) {
-      const a = (i / cuantos) * 6.283 + r() * 0.06, d = cerca + r() * (lejos - cerca), x = Math.sin(a) * d, z = -Math.cos(a) * d, f = r();
+    for (let i = 0; i < (puntos?.length ?? cuantos); i++) {
+      const a = puntos ? puntos[i][2] : (i / cuantos) * 6.283 + r() * 0.06, d = cerca + r() * (lejos - cerca), x = puntos ? puntos[i][0] : Math.sin(a) * d, z = puntos ? puntos[i][1] : -Math.cos(a) * d, f = r();
       if (hueco && hueco(x, z)) continue;
       if (tipo === 'ciudad') {
         const w = 5 + r() * 6, h = alto * (0.3 + f * f * 1.1); cajas.push([x, y, z, w, h, 5 + r() * 5, a, color, 0.8 + r() * 0.5]);
-        for (let k = 0; k < 7; k++) if (r() < 0.75) luces.push([x, y + 1 + r() * (h - 1.6), z, a, (r() - 0.5) * (w - 1)]);
+        const cs = Math.max(1, Math.floor((w - 1) / 1.5)), fs = Math.min(12, Math.floor((h - 1.4) / 1.9)), p = cajas.at(-1)[5] / 2 + 0.02;
+        for (let q = 0; q < fs; q++) for (let k = 0; k < cs; k++) if (r() < 0.42) luces.push([x, y + h - 2 - q * 1.9, z, a, (k - (cs - 1) / 2) * 1.5, p]);
       } else {
         const pino = tipo === 'pinos', w = pino ? 4 + r() * 2 : 22 + r() * 16, h = pino ? 6 + r() * 5 : alto * (0.7 + f), n = 5, paso = h / n;
         for (let k = 0; k < n; k++) {
@@ -361,7 +396,7 @@ export function crearKit() {
     // Edificios, montes y ventanas van en una sola malla: un dibujo
     const n = cajas.length, o = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), new THREE.MeshLambertMaterial(), n + luces.length);
     cajas.forEach(([x, h0, z, w, h, d, a, col, f], i) => { aux.position.set(x, h0, z); aux.rotation.set(0, -a, 0); aux.scale.set(w, h, d); aux.updateMatrix(); o.setMatrixAt(i, aux.matrix); o.setColorAt(i, c.set(col).multiplyScalar(f)); });
-    luces.forEach(([x, h, z, a, lado], i) => { aux.rotation.set(0, -a, 0); aux.scale.set(0.7, 0.9, 0.2); aux.position.set(x + Math.cos(a) * lado - Math.sin(a) * 5.1, h, z + Math.sin(a) * lado + Math.cos(a) * 5.1); aux.updateMatrix(); o.setMatrixAt(n + i, aux.matrix); o.setColorAt(n + i, c.set('#ffc879').multiplyScalar(2.6)); });
+    luces.forEach(([x, h, z, a, lado, p], i) => { aux.rotation.set(0, -a, 0); aux.scale.set(0.7, 0.95, 0.1); aux.position.set(x + Math.cos(a) * lado - Math.sin(a) * p, h, z + Math.sin(a) * lado + Math.cos(a) * p); aux.updateMatrix(); o.setMatrixAt(n + i, aux.matrix); o.setColorAt(n + i, c.set('#ffc879').multiplyScalar(2.6)); });
     o.frustumCulled = false; escena.add(o);
   }
 
@@ -405,5 +440,5 @@ export function crearKit() {
     }
   }
 
-  return { COLORES, azar, mat, caja, cilindro, esfera, colision, colisionDe, fusionar, regalo, arbolNavidad, palmera, toborochi, edificio, guirnalda, letrero, trineo, paraba, noche, charcos, horizonte, motas, estallido, actualizar };
+  return { COLORES, azar, vestir, colores, claseDe, mat, caja, cilindro, esfera, colision, colisionDe, fusionar, regalo, arbolNavidad, palmera, toborochi, edificio, guirnalda, letrero, trineo, paraba, noche, charcos, horizonte, motas, estallido, actualizar };
 }

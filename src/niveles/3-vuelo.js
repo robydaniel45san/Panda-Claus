@@ -1,6 +1,7 @@
 // Capítulo 3: la vuelta al mundo en trineo.
 // El mundo son franjas de 40 m ("manzanas") que se reciclan. Cada zona tiene 13:
 // 11 de ciudad (la séptima es el monumento, que se cruza volando) y 2 de mar.
+import { crearCatedral } from '../modelos/crucenos.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { modelo } from '../modelos/modelos.js';
 
@@ -24,12 +25,14 @@ export default {
   crear(ctx) {
     const { THREE: T, escena, camara, kit, hud, input, audio, estado } = ctx;
     const { sol } = kit.noche(escena, { arriba: ZONAS[0].cielo[0], abajo: ZONAS[0].cielo[1], niebla: ZONAS[0].cielo[2], cerca: 70, lejos: 225, estrellas: 420 });
+    kit.vestir({ asfalto: '#2a2f40', teja: ['#c4593a', '#b34c31', '#4b6a94', '#5a7ba8', '#44618a', '#2b2f52', '#3a4070', '#a3433c'], baldosa: ['#a08a78', '#a9b2c4', '#7d7199', '#c9a27c'], nieve: ['#f4f9ff', '#dfe9f2', '#b9c8d8'], pasto: ['#4d5b3f', '#5f8a4d'], ladrillo: ['#8a4a3d', '#a3604a', '#6e4a48', '#9a7a66', '#a58f78', '#8a4b3c'],
+      revoque: ['#f3e6cc', '#ffffff', '#f0b26b', '#7fc4bd', '#e88f86', '#f4d06f', '#eadfc8', '#f2e8d5', '#d9ccb4', '#e6d0bd', '#c9a98a', '#8fa3b8', '#d8c7b0', '#a87a6a', '#e3d6bf'] });
     const cielo = escena.children.find((o) => o.material?.uniforms?.a).material.uniforms;
     audio.musica('vuelo');
     camara.fov = 64; camara.updateProjectionMatrix();
 
     // ---------- Unir geometría: un dibujo para lo opaco y otro para lo que brilla ----------
-    const opaco = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+    const opaco = kit.colores({ roughness: 0.9 });
     const brillo = new T.MeshBasicMaterial({ vertexColors: true });
     function soldar(grupo) {
       grupo.updateMatrixWorld(true);
@@ -42,7 +45,7 @@ export default {
         g.applyMatrix4(o.matrixWorld);
         const n = g.attributes.position.count, c = new Float32Array(n * 3), k = luz ? Math.min(1.9, 0.7 + m.emissiveIntensity * 0.5) : 1;
         for (let i = 0; i < n; i++) { c[i * 3] = m.color.r * k; c[i * 3 + 1] = m.color.g * k; c[i * 3 + 2] = m.color.b * k; }
-        g.setAttribute('color', new T.BufferAttribute(c, 3));
+        g.setAttribute('color', new T.BufferAttribute(c, 3)); g.setAttribute('clase', new T.BufferAttribute(new Uint8Array(n).fill(kit.claseDe(m)), 1));
         lotes[luz ? 1 : 0].push(g); o.geometry.dispose();
       });
       const x = new T.Group();
@@ -53,7 +56,7 @@ export default {
     // ---------- Piezas de ciudad ----------
     const LUCES = ['#ff4d5a', '#2ee87a', '#ffc53d', '#4db4ff'];
     function manzana(tema, v, hito) {
-      const g = new T.Group(), r = kit.azar(tema * 31 + v * 7 + (hito ? 5 : 1)), metas = [];
+      const g = new T.Group(), r = kit.azar(tema * 31 + v * 7 + (hito ? 5 : 1)), metas = [], altos = [];
       const p = (w, h, d, c, x, y, z, luz) => g.add(kit.caja(w, h, d, c, luz ? { x, y, z, emisivo: c, intensidad: luz } : { x, y, z }));
       const pon = (o, x, y, z, giro = 0) => { o.position.set(x, y, z); o.rotation.y = giro; g.add(o); };
       const de = (a) => a[Math.floor(r() * a.length)];
@@ -118,11 +121,11 @@ export default {
       const lejana = (x, z, w, d, nivel) => {
         if (tema === 0) {
           if (nivel === 1 && r() < 0.62) { cercana(x, z, w, d, false); return; }
-          const h = 9 + r() * 8 * nivel, c = de(['#c9a98a', '#8fa3b8', '#d8c7b0', '#a87a6a']); p(w, h, d, c, x, 0, z); p(w + 0.4, 0.4, d + 0.4, '#7a5a4d', x, h, z); ventanas(x, 0, z, w, h, d, '#ffd27a', 2.6, 0.5);
+          const h = 9 + r() * 8 * nivel, c = de(['#c9a98a', '#8fa3b8', '#d8c7b0', '#a87a6a']); p(w, h, d, c, x, 0, z); p(w + 0.4, 0.4, d + 0.4, '#7a5a4d', x, h, z); ventanas(x, 0, z, w, h, d, '#ffd27a', 2.6, 0.5); altos.push([x - w * 0.22, h + 0.4, z - d * 0.2], [x + w * 0.2, h + 0.4, z + d * 0.18]);
         } else if (tema === 1) { const h = 9 + r() * 5; p(w, h, d, de(['#d9ccb4', '#e3d6bf']), x, 0, z); p(w - 0.3, 2.4, d - 0.3, '#44618a', x, h, z); ventanas(x, 0, z, w, h, d, '#ffe0a0', 2.7, 0.5); }
         else if (tema === 2) {
           const h = 15 + r() * 15 * nivel, c = de(['#39407a', '#4a3a7a', '#2f3560']), n = de(['#ff4fd0', '#4ce9ff', '#ffd23f', '#8dff6a']);
-          p(w, h, d, c, x, 0, z); p(w + 0.3, 0.5, d + 0.3, n, x, h, z, 1.1); ventanas(x, 0, z, w, h, d, '#bfe6ff', 2.8, 0.5);
+          p(w, h, d, c, x, 0, z); p(w + 0.3, 0.5, d + 0.3, n, x, h, z, 1.1); altos.push([x - w * 0.2, h + 0.5, z - d * 0.18], [x + w * 0.24, h + 0.5, z]); ventanas(x, 0, z, w, h, d, '#bfe6ff', 2.8, 0.5);
           p(1.3, h * 0.55, 0.4, n, x - Math.sign(x) * (w / 2 - 1), h * 0.32, z - d / 2 - 0.3, 1.2); p(w * 0.55, 3, 0.4, de(['#ff6b4a', '#4ce9ff', '#ff4fd0']), x + Math.sign(x), h * 0.6, z - d / 2 - 0.3, 1);
         } else {
           const h = 20 + r() * 22 * nivel, c = de(['#5f7590', '#7d8794', '#8a7a72', '#4d6480']);
@@ -147,16 +150,8 @@ export default {
         }
       } else if (tema === 0) {
         // Plaza 24 de Septiembre: la catedral de ladrillo y el árbol gigante
-        const L = '#b5633f', B = '#f0d9b5';
         p(40, 0.3, 32, '#c9a27c', 28, 0, 18); p(40, 0.3, 32, '#5f8a4d', -28, 0, 18);
-        p(18, 12, 20, L, 30, 0, 22); p(19, 0.7, 21, B, 30, 12, 22); p(12, 2, 20, '#a3433c', 30, 12.7, 22); p(7, 1.6, 20, '#a3433c', 30, 14.7, 22);
-        for (const q of [-1, 1]) {
-          const x = 30 + q * 11;
-          p(5.6, 19, 5.6, L, x, 0, 13); for (const y of [6, 12, 18.6]) p(6.2, 0.6, 6.2, B, x, y, 13);
-          p(4.4, 4.4, 4.4, L, x, 19.2, 13); p(1.7, 2.8, 4.6, '#ffd27a', x, 19.8, 13, 1.1); p(5, 0.6, 5, B, x, 23.6, 13); p(3.4, 1.4, 3.4, '#a3433c', x, 24.2, 13); p(1.8, 1.4, 1.8, '#a3433c', x, 25.6, 13); p(0.3, 2, 0.3, '#ffc53d', x, 27, 13, 1.5); p(1.2, 0.3, 0.3, '#ffc53d', x, 28, 13, 1.5);
-        }
-        for (const q of [-5, 0, 5]) { p(3, 5.4, 0.5, '#ffd27a', 30 + q, 0.3, 11.8, 0.9); p(3.8, 0.6, 0.8, B, 30 + q, 5.8, 11.7); }
-        p(4, 4, 0.5, '#ffb347', 30, 8, 11.8, 1.2);
+        const cat = crearCatedral(kit); cat.scale.setScalar(1.25); pon(cat, 30, 0.3, 14, Math.PI);
         pon(kit.arbolNavidad(19), -25, 0.3, 18); for (const [x, z] of [[-14, 8], [-14, 28], [-38, 8], [-38, 28], [15, 6], [-46, 18]]) pon(kit.toborochi(8), x, 0.3, z, x);
         for (const x of [-10, 12]) for (const z of [8, 28]) pon(kit.palmera(9), x, 0, z, z);
       } else if (tema === 1) {
@@ -193,7 +188,12 @@ export default {
         for (let i = 0; i <= 18; i++) p(0.6, 0.6, 0.6, i % 2 ? '#fff3c4' : '#9fd8ff', -18 + i * 2, 29.4, 16, 1.6);
         pon(kit.arbolNavidad(20), -36, 0, 12); for (const x of [36, 46, 56]) arbol(x, 10); lejana(66, 26, 14, 14, 1.4); lejana(-64, 26, 16, 14, 1.4); lejana(34, 30, 14, 12, 0.5);
       }
-      const s = soldar(g); s.userData.metas = metas; return s;
+      // Techos con vida: tanques, equipos de aire y antenas
+      const techo = (x, y, z) => { const q = r(); if (q < 0.4) { p(1.6, 0.9, 1.3, '#aab4c0', x, y, z); p(1, 0.12, 0.8, '#5a6472', x, y + 0.9, z); } else if (q < 0.7) { p(1.9, 1.7, 1.9, '#39404e', x, y + 0.5, z); p(2.1, 0.5, 2.1, '#5a4a44', x, y, z); } else { p(0.16, 3.4, 0.16, '#8792a8', x, y, z); p(1.7, 0.12, 0.12, '#8792a8', x, y + 2.7, z); p(1.1, 0.12, 0.12, '#8792a8', x, y + 2.2, z); } };
+      for (const [x, y, z] of altos) techo(x, y, z);
+      const s = soldar(g); s.userData.metas = metas;
+      if (!hito) s.add(kit.charcos([[-6.2, 6, 6], [-6.2, 26, 6], [6.2, 6, 6], [6.2, 26, 6]], ['#ffb866', '#ffd9a0', '#ff9ad8', '#ffd9a0'][tema], 0.42, 0.26));
+      return s;
     }
     function mar(v) {
       const g = new T.Group(), r = kit.azar(90 + v), p = (w, h, d, c, x, y, z, luz) => g.add(kit.caja(w, h, d, c, luz ? { x, y, z, emisivo: c, intensidad: luz } : { x, y, z }));

@@ -8,8 +8,8 @@ export function crearTaller(kit) {
   const poner = (padre, o, x = 0, y = 0, z = 0, ry = 0) => { o.position.set(x, y, z); o.rotation.y = ry; padre.add(o); return o; };
   const brillo = (c, intensidad = 1.8) => ({ emisivo: c, intensidad, sombra: false });
 
-  const matLiso = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
-  const matPulido = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.12 });
+  const matLiso = kit.colores();
+  const matPulido = kit.colores({ roughness: 0.3, metalness: 0.12 });
   const matLuz = new THREE.MeshBasicMaterial({ vertexColors: true }), reloj = { value: 0 };
   // Las luces titilan un poco, cada una a su ritmo según el lugar donde está
   matLuz.onBeforeCompile = (sh) => {
@@ -19,10 +19,11 @@ export function crearTaller(kit) {
 
   function armar(partes, material, sombra) {
     let n = 0; for (const p of partes) n += p.geo.attributes.position.count;
-    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3);
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), cla = new Uint8Array(n);
     const v = new THREE.Vector3(), nm = new THREE.Matrix3(); let i = 0;
-    for (const { geo, matriz, color } of partes) {
+    for (const { geo, matriz, color, clase } of partes) {
       const a = geo.attributes.position, b = geo.attributes.normal; nm.getNormalMatrix(matriz);
+      cla.fill(clase, i / 3, i / 3 + a.count);
       for (let k = 0; k < a.count; k++, i += 3) {
         v.fromBufferAttribute(a, k).applyMatrix4(matriz).toArray(pos, i);
         v.fromBufferAttribute(b, k).applyMatrix3(nm).normalize().toArray(nor, i);
@@ -33,6 +34,7 @@ export function crearTaller(kit) {
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    if (material !== matLuz) g.setAttribute('clase', new THREE.BufferAttribute(cla, 1));
     const m = new THREE.Mesh(g, material); m.castShadow = sombra; m.receiveShadow = material !== matLuz;
     return m;
   }
@@ -46,7 +48,7 @@ export function crearTaller(kit) {
       if (!o.isMesh || o.isInstancedMesh || Array.isArray(m) || !m.color || m.map || m.emissiveMap || m.transparent) return;
       const luz = m.isMeshBasicMaterial || m.emissive.getHex() !== 0;
       const color = m.isMeshBasicMaterial ? m.color.clone() : luz ? m.emissive.clone().multiplyScalar(Math.min(1.25, m.emissiveIntensity)) : m.color.clone();
-      const parte = { geo: o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, matriz: inversa.clone().multiply(o.matrixWorld), color };
+      const parte = { geo: o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, matriz: inversa.clone().multiply(o.matrixWorld), color, clase: kit.claseDe(m) };
       (luz ? luces : m.roughness < 0.5 ? pulidas : o.castShadow ? conSombra : sinSombra).push(parte); quitar.push(o);
     });
     const nuevas = [];

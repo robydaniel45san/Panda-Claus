@@ -1,3 +1,4 @@
+import { decorarSilicon } from '../decorado.js';
 // Deploy de viernes: una entrega navideña en un garaje de startups.
 export default {
   id: 'silicon', pais: 'Silicon Valley', titulo: 'Deploy de viernes', lugar: [-122, 37],
@@ -8,6 +9,7 @@ export default {
   segundos: 70, musica: 'tech',
   crear(ctx) {
     const { THREE, escena, kit, audio, hud, jugadores, colisiones } = ctx, C = kit.COLORES;
+    kit.vestir({ madera: ['#b07852', '#70462e', '#c9a271'], revoque: ['#c9a56b', '#b98f56', '#25313a'] });
     kit.noche(escena, { arriba: '#071525', abajo: '#3a5a86', niebla: '#2a4460', cerca: 34, lejos: 130, estrellas: 220, luna: false, nubes: 0.4, luz: '#ffe6c8', fuerza: 1.7, ambiente: '#9fb8ff', piso: '#3d3a52', relleno: 1.3 });
     kit.horizonte(escena, { dentro: 13, y: -0.9, suelo: '#2b3a40', tipo: 'ciudad', color: '#2c4058', alto: 13, semilla: 41 });
     escena.add(kit.charcos([[0, 0, 6.5]], '#2ee8a0', 0.5, -0.04), kit.charcos([[-8, -5, 4], [8, -5, 4], [6.1, 2.2, 4]], '#ffb45a', 0.3, -0.04));
@@ -62,6 +64,7 @@ export default {
       poner(kit.caja(7.4, h, 5, i % 2 ? '#31485a' : '#3c5261'), x, -0.2, -19 - alea() * 4);
       if (i % 2) poner(kit.palmera(h + 2), x + (i % 3 - 1) * 2, 0, -15);
     }
+    decorarSilicon(kit, fijo);
     kit.fusionar(fijo); escena.add(fijo);
 
     // Plataforma activa: su posición puede cambiar durante el conflicto de merge.

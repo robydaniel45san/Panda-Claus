@@ -1,5 +1,6 @@
 import { armarOficina } from '../core/oficina.js';
 import { modelo } from '../modelos/modelos.js';
+import { vestirCasa } from './comun/ambiente.js';
 
 // El desenlace. La casa es una sola: la sala está de verdad detrás de la fachada, para que
 // la última toma pueda salir por la puerta. Piso de la casa en y = 0, la calle en y = -0.15,
@@ -24,6 +25,7 @@ export default {
     const azar = kit.azar(24);
     let vivo = true, tiempo = 0, cine = false;
 
+    kit.vestir({ pasto: '#2f5d3a', asfalto: '#4a4f5c', baldosa: '#8d8794', madera: ['#b98a63', '#a87a55', '#7a4a2c', '#5f3a22', '#8a5a36', '#8a5530'], revoque: ['#f4dcae', '#e9b872', '#7fb7a8', '#e08f6f', '#d9cba3', '#8fa9d6'], teja: ['#c4633f', '#b4532f', '#b9583a', '#a8482c'], ladrillo: '#a9583a', alfombra: ['#7a2230', '#b5404c', '#8f2c39'] });
     const { sol } = kit.noche(escena, { arriba: '#0a1233', abajo: '#4a3f78', niebla: '#232a55' });
     const cieloLuz = escena.children.find((o) => o.isHemisphereLight);
 
@@ -70,6 +72,8 @@ export default {
       for (let i = 0; i < 7; i++) barrio.add(caja(0.32, 0.3, 0.32, i % 2 ? '#d94f7a' : '#ffc53d', { x: s * (1.35 + azar() * 0.25), y: SUELO + 0.1, z: 4.2 + i * 0.62 }), caja(0.4, 0.2, 0.4, '#2f8a4c', { x: s * 1.45, y: SUELO, z: 4.2 + i * 0.62 }));
       barrio.add(kit.guirnalda([s * 5.3, 2.75, 3.4], [s * 8.4, 2.6, 8.4], 9));
     }
+    const sala = grupo();
+    vestirCasa(ctx, { barrio, sala, suelo: SUELO });
     escena.add(kit.fusionar(barrio));
     [[-34, -62, 13, 26], [-14, -74, 11, 34], [12, -70, 14, 24], [-30, 72, 13, 24], [2, 80, 12, 30], [30, 74, 14, 22]].forEach(([x, z, w, h], i) => {
       const e = kit.edificio(w, h, 10, { color: ['#3c4660', '#46405f', '#35506a'][i % 3], semilla: i + 1 }), m = e.children.find((o) => Array.isArray(o.material));
@@ -138,7 +142,6 @@ export default {
     escena.add(frente);
 
     // ---------------------------------------------------------------- La sala
-    const sala = grupo();
     const plato = (x, z, r = 0.27) => [cilindro(r, 0.03, '#fbf7ee', { x, y: MESA, z }), cilindro(r * 0.72, 0.035, '#e9e2d2', { x, y: MESA, z })];
     sala.add(caja(6.9, 0.1, 1.35, '#9a6238', { y: MESA - 0.12, z: -4.6 }), caja(6.94, 0.02, 1.39, '#fbf3e4', { y: MESA - 0.02, z: -4.6 }), caja(6.94, 0.36, 0.03, '#fbf3e4', { y: MESA - 0.37, z: -3.9 }), caja(6.96, 0.07, 0.04, COLORES.rojo, { y: MESA - 0.33, z: -3.895 }),
       caja(6.9, 0.012, 0.42, COLORES.rojo, { y: MESA - 0.006, z: -4.45 }));

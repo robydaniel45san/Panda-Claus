@@ -28,6 +28,7 @@ const TIENDAS = ['CUÑAPÉS\nLA COMADRE', 'FERRETERÍA\nEL TORNILLO FELIZ', 'PUL
 let vieneDeFallar = false; // al reintentar, la introducción es de una sola línea
 
 import { modelo, cargarInstancias } from '../modelos/modelos.js';
+import { vestirAvenida } from './comun/ambiente.js';
 
 export default {
   id: 'camino',
@@ -46,22 +47,23 @@ export default {
     const brillo = (c, intensidad = 1.8) => ({ emisivo: c, intensidad, sombra: false });
 
     // Tras fusionar por material, une todos los colores lisos en una sola malla con color por vértice.
-    const matColores = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+    const matColores = kit.colores();
+    kit.vestir({ asfalto: ['#3d3b47', '#34323e'], baldosa: '#a08a7c', tierra: '#5d4a3a', teja: TEJA, revoque: [...PARED, '#e8c9a0'], madera: [HORCON, '#c08a55'], ladrillo: '#a8603f' });
     function soldar(g) {
       fusionar(g);
       for (const sombra of [true, false]) {
         const ms = g.children.filter((m) => m.isMesh && m.castShadow === sombra && !m.material.map && !m.material.transparent && m.material.emissive.getHex() === 0 && m.material.roughness > 0.5);
         if (ms.length < 2) continue;
-        const n = ms.reduce((a, m) => a + m.geometry.attributes.position.count, 0), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3);
+        const n = ms.reduce((a, m) => a + m.geometry.attributes.position.count, 0), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), cla = new Uint8Array(n);
         let i = 0;
         for (const m of ms) {
           const a = m.geometry.attributes, c = m.material.color;
-          pos.set(a.position.array, i); nor.set(a.normal.array, i);
+          pos.set(a.position.array, i); nor.set(a.normal.array, i); cla.fill(kit.claseDe(m.material), i / 3, (i + a.position.array.length) / 3);
           for (let k = i; k < i + a.position.array.length; k += 3) { col[k] = c.r; col[k + 1] = c.g; col[k + 2] = c.b; }
           i += a.position.array.length; m.removeFromParent(); m.geometry.dispose();
         }
         const geo = new THREE.BufferGeometry();
-        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setAttribute('clase', new THREE.BufferAttribute(cla, 1));
         const u = new THREE.Mesh(geo, matColores); u.castShadow = sombra; u.receiveShadow = true; g.add(u);
       }
       return g;
@@ -261,7 +263,7 @@ export default {
     const charcos = [[-5.6, -35, 5, 3.4], [0, -66.5, 4.6, 3], [-6, -76.5, 5, 3], [4, -89, 4.4, 2.6], [-1, -115.5, 5, 2.6], [1, -136.5, 5, 2.6], [7.2, -170, 4, 3], [-7.4, -178, 3.6, 3], [7.2, -186, 4, 3], [4.5, -226, 5, 3], [-5.5, -234, 4.6, 3]];
     for (const [x, z, w, d] of charcos) {
       const o = { rugosidad: 0.12, sombra: false };
-      tramoDe(z).add(caja(w, 0.085, d * 0.66, '#5d7fb8', { x, z, ...o }), caja(w * 0.7, 0.085, d, '#5d7fb8', { x, z, ...o }), caja(w * 0.3, 0.095, 0.12, '#dfe8ff', { x: x - w * 0.15, z: z - d * 0.18, ...o }));
+      tramoDe(z).add(caja(w, 0.085, d * 0.66, '#4a6096', { x, z, ...o }), caja(w * 0.7, 0.085, d, '#4a6096', { x, z, ...o }), caja(w * 0.3, 0.095, 0.12, '#ffd9b0', { x: x - w * 0.15, z: z - d * 0.18, ...o }));
     }
 
     // ---------- Callejón ----------
@@ -290,6 +292,8 @@ export default {
     fin.add(caja(5.6, 0.5, 0.6, '#f5f5f2', { y: 4.6, z: -258 }), caja(1.5, 0.45, 0.4, COLORES.dorado, { y: 5.75, z: -258, ...brillo(COLORES.dorado, 2.6) }), caja(0.45, 1.5, 0.4, COLORES.dorado, { y: 5.2, z: -258, ...brillo(COLORES.dorado, 2.6) }));
     poner(fin, letrero('FAMILIA PANDA', { ancho: 3.6, alto: 0.6, color: '#ffc53d', fondo: '#7a1f2b' }), 0, 3.95, -257.6);
     poner(fin, casa(19), 0, 0, -265); poner(fin, kit.arbolNavidad(4.2), -5.4, 0, -261.4); poner(fin, kit.toborochi(6.5), 6.4, 0, -261.6);
+
+    vestirAvenida(ctx, { tramos, tramoDe, borde: BORDE });
 
     // ---------- Vecinos ----------
     // Quita lo invisible y une las piezas de cada articulación: se ve igual y cuesta un tercio.

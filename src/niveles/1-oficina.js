@@ -1,4 +1,5 @@
 import { armarOficina } from '../core/oficina.js';
+import { amueblarOficina } from './comun/ambiente.js';
 
 // Capítulo 1: la guardia. La esquina del escritorio es el modelo original del artefacto;
 // el resto de la oficina crece alrededor con la misma escala y colores.
@@ -16,7 +17,8 @@ export default {
   crear(ctx) {
     const { THREE, escena, camara, input, hud, audio, kit, estado } = ctx;
     const C = kit.COLORES;
-    kit.noche(escena, { niebla: '#1a2146', cerca: 30, lejos: 120 });
+    kit.vestir({ parquet: C.madera, panel: '#6b7c93', ladrillo: '#9a5a45', alfombra: ['#4a6a86', '#577a99', '#7a2f3a', '#a8434f', '#d9a55a'] });
+    kit.noche(escena, { niebla: '#1a2146', abajo: '#6a4f8c', cerca: 30, lejos: 120, relleno: 1.7 });
     const calida = (x, z, i = 34) => { const l = new THREE.PointLight('#ffd0a0', i, 17); l.position.set(x, 4.6, z); escena.add(l); return l; };
     const luces = [calida(-7, -3), calida(5, -4), calida(3, 5)];
 
@@ -24,9 +26,8 @@ export default {
     const fijo = new THREE.Group();
     const pon = (o, x, y, z, ry = 0) => { o.position.set(x, y, z); o.rotation.y = ry; fijo.add(o); return o; };
     fijo.add(kit.caja(ANCHO, 0.3, FONDO, C.madera, { y: -0.1 }));
-    for (let i = -9; i < 10; i += 2) fijo.add(kit.caja(ANCHO, 0.012, 0.04, '#a06f42', { y: 0.2, z: i }));
-    const pared = '#36404c';
-    fijo.add(kit.caja(ANCHO, 5, 0.4, pared, { z: -10.2 }), kit.caja(0.4, 5, FONDO, pared, { x: -13.2 }), kit.caja(0.4, 1.1, FONDO, pared, { x: 13.2 }), kit.caja(ANCHO, 0.6, 0.4, pared, { z: 10.2 }));
+    const pared = '#6b7c93';
+    fijo.add(kit.caja(ANCHO, 5, 0.4, pared, { z: -10.2 }), kit.caja(0.4, 5, FONDO, '#9a5a45', { x: -13.2 }), kit.caja(0.4, 1.1, FONDO, pared, { x: 13.2 }), kit.caja(ANCHO, 0.6, 0.4, pared, { z: 10.2 }));
     fijo.add(kit.caja(ANCHO, 0.24, 0.1, C.verde, { y: 1.1, z: -9.96 }));
 
     const esquina = armarOficina(kit, { conBase: false });
@@ -80,6 +81,7 @@ export default {
       e.position.set(lado ? 34 + r() * 50 : -46 + r() * 92, -24, lado ? -46 + r() * 92 : 30 + r() * 50);
       fijo.add(e);
     }
+    amueblarOficina(ctx, fijo, cols);
     kit.fusionar(fijo); escena.add(fijo);
 
     // --- Servidores ---

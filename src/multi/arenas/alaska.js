@@ -1,3 +1,4 @@
+import { decorarAlaska } from '../decorado.js';
 // Alaska: guerra de bolas de nieve bajo la aurora.
 const R = 11.5, CARGA = 3;
 
@@ -10,6 +11,7 @@ export default {
   segundos: 60, musica: 'azotea',
   crear(ctx) {
     const { THREE, escena, kit, audio, jugadores, colisiones } = ctx, C = kit.COLORES;
+    kit.vestir({ nieve: ['#eaf2fa', '#dbe8f4', '#dfeaf5'], madera: ['#5b3a22', '#6d4529', '#7a4b2a', '#4a2c18'], ladrillo: '#8a5a4a' });
     kit.noche(escena, { arriba: '#081230', abajo: '#1f5a6b', niebla: '#2b5870', cerca: 38, lejos: 135, nubes: 0.25, aurora: '#2fe39a', luz: '#fff0d8', fuerza: 1.9, ambiente: '#a9c4ff', piso: '#5d6f92', relleno: 1.25 });
     kit.horizonte(escena, { dentro: 43, y: -0.12, suelo: '#c4d6e8', textura: 'nieve', tipo: 'pinos', color: '#1c4a44', nieve: '#dfeaf5', cerca: 46, lejos: 60, cuantos: 46 });
     const NIEVE = '#eaf2fa', SOMBRA = '#c4d6e8', r = kit.azar(12), fijo = new THREE.Group();
@@ -37,7 +39,7 @@ export default {
     { const c = kit.fusionar(cab); c.position.set(-6, 0, -18); escena.add(c); } fijo.add(kit.guirnalda([-9.6, 3.1, -14.9], [-2.4, 3.1, -14.9], 14));
     for (let i = 0; i < 38; i++) {
       const a = r() * 6.28, d = 16.5 + r() * 24, x = Math.cos(a) * d, z = Math.sin(a) * d;
-      if (z > 11 || (Math.abs(x + 6) < 6 && z < -13 && z > -23)) continue;
+      if (z > 11 || (Math.abs(x + 6) < 6 && z < -13 && z > -23) || (Math.abs(x - 7) < 9 && z < -11 && z > -24) || (Math.abs(x) < 21 && Math.abs(z) < 11)) continue;
       const h = 3 + r() * 3.5, p = new THREE.Group();
       p.add(kit.caja(0.4, h * 0.2, 0.4, '#5b3a22'));
       for (let k = 0; k < 4; k++) p.add(kit.caja(h * (0.55 - k * 0.12), h * 0.16, h * (0.55 - k * 0.12), '#1f5f47', { y: h * (0.18 + k * 0.2) }), kit.caja(h * (0.5 - k * 0.12), h * 0.05, h * (0.5 - k * 0.12), '#ffffff', { y: h * (0.33 + k * 0.2) }));
@@ -49,6 +51,7 @@ export default {
     }
     for (let i = 0; i < 9; i++) { const h = 14 + r() * 16, x = -72 + i * 18; for (let k = 0; k < 4; k++) pon(kit.caja(22 - k * 5, h / 4, 14 - k * 3, k > 1 ? '#dfeaf5' : '#50657f'), x, (k * h) / 4 - 1, -62 - (i % 2) * 8); }
     const cartel = kit.letrero('NORTH POLE, ALASKA', { ancho: 5, alto: 0.8, color: '#f5f5f2', fondo: '#8f1f2a', brillo: 0.6 }); cartel.position.set(5.5, 1.5, -14); fijo.add(cartel, kit.caja(0.2, 1.6, 0.2, '#5b3a22', { x: 3.6, z: -14.1 }), kit.caja(0.2, 1.6, 0.2, '#5b3a22', { x: 7.4, z: -14.1 }));
+    decorarAlaska(kit, fijo);
     kit.fusionar(fijo); escena.add(fijo);
 
     // Aurora: cortinas verdes que ondulan

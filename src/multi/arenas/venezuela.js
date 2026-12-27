@@ -1,3 +1,4 @@
+import { casaColonial, decorarVenezuela } from '../decorado.js';
 // La patinata: vuelta navideña alrededor de una plaza caraqueña.
 const RX = 15, RZ = 9, CONTROLES = 8;
 
@@ -10,6 +11,7 @@ export default {
   segundos: 75, musica: 'gaita',
   crear(ctx) {
     const { THREE, escena, kit, jugadores, colisiones, audio } = ctx;
+    kit.vestir({ teja: ['#c4633f', '#b4532f'], revoque: ['#f0bd69', '#d87568', '#7e9aa3', '#e4d2a0', '#b9787a', '#8ba778', '#f4eee2', '#fff8ee', '#cbb38d'], pasto: ['#4b805e', '#5e9164'], madera: ['#a66b43', '#9c5542', '#704b3e', '#2f7a52'] });
     kit.noche(escena, { arriba: '#ed9b9b', abajo: '#f7c7a2', niebla: '#efb6a5', cerca: 60, lejos: 175, estrellas: 0, luna: false, nubes: 0.75, luz: '#ffd9a0', fuerza: 2.6, ambiente: '#ffd9d0', piso: '#8f7a6a', relleno: 1.3 });
     kit.horizonte(escena, { dentro: 19, y: -0.6, suelo: '#8fa572', tipo: 'montes', color: '#5b8a63', alto: 13, cerca: 66, lejos: 95, cuantos: 26 });
     const fijo = new THREE.Group(), poner = (o, x, y, z, ry = 0) => { o.position.set(x, y, z); o.rotation.y = ry; fijo.add(o); return o; };
@@ -19,9 +21,7 @@ export default {
     poner(kit.caja(8.5, 0.35, 5.5, '#cbb38d'), 0, 0, 0);
     for (let i = 0; i < 12; i++) {
       const a = i * Math.PI / 6, x = Math.cos(a) * 23, z = Math.sin(a) * 16, c = ['#f0bd69', '#d87568', '#7e9aa3', '#e4d2a0', '#b9787a', '#8ba778'][i % 6];
-      const casa = new THREE.Group();
-      casa.add(kit.caja(6, 4 + (i % 3) * 0.5, 5, c), kit.caja(6.3, 0.45, 5.3, '#694d43', { y: 4 + (i % 3) * 0.5 }), kit.caja(1.2, 1.6, 0.15, '#704b3e', { y: 0, z: 2.55 }));
-      for (const sx of [-1.8, 1.8]) casa.add(kit.caja(1, 1.2, 0.12, '#ffe8ae', { x: sx, y: 2.2, z: 2.56, emisivo: '#ffdd8b', intensidad: 0.55 }));
+      const casa = casaColonial(kit, c, 4 + (i % 3) * 0.5, i);
       // Las casas del lado de la cámara se omiten para que no tapen la pista
       if (z < 9) poner(casa, x * 1.04, 0, z, Math.atan2(-x, -z));
     }
@@ -62,6 +62,7 @@ export default {
       poner(kit.caja(0.52, 0.75, 0.52, '#ed713d'), x, 0, z); poner(kit.caja(0.62, 0.12, 0.62, '#fff0db', { y: 0.42 }), x, 0, z);
       if (i % 2 === 0) poner(kit.caja(1.8, 0.32, 0.65, '#d7c5a5'), x + 1.8, 0, z + 0.7);
     }
+    decorarVenezuela(kit, fijo);
     kit.fusionar(fijo); escena.add(fijo);
     // Hallacas que reaparecen: el modelo se mantiene reutilizable.
     const hallacas = Array.from({ length: 4 }, (_, i) => {
