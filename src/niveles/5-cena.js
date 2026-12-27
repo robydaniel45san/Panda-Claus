@@ -62,8 +62,8 @@ export default {
     });
     [[-22, -3.7, 0], [22, -3.7, 0], [-7, -21.7, 0], [4, -23.7, 0], [15, -20.7, 0], [-18, -22.7, 0], [-21, 29, Math.PI], [21, 29, Math.PI]].forEach(([x, z, ry], i) => barrio.add(en(casita(tonos[(i + 2) % 5], '#b9583a'), x, SUELO, z, ry)));
     for (const [x, z, a] of [[-8.7, 7, 6], [9, 5.5, 5.4], [-16, 20.5, 6.4], [16, 20.5, 6], [8.5, -11, 7], [-9, -12, 6.4]]) barrio.add(en(kit.palmera(a), x, SUELO, z, x));
-    barrio.add(kit.guirnalda([-15, 7, 23.4], [0, 6.4, 23.4], 20), kit.guirnalda([0.75, 6.4, 23.4], [15, 7, 23.4], 19));
-    for (const x of [-15, 0, 15]) barrio.add(caja(0.16, 6.7, 0.16, '#3a3f4b', { x, y: SUELO, z: 23.4 }));
+    barrio.add(kit.guirnalda([-15, 7, 23.4], [-5.2, 6.6, 23.4], 13), kit.guirnalda([-4.5, 6.6, 23.4], [4.5, 6.6, 23.4], 12), kit.guirnalda([5.2, 6.6, 23.4], [15, 7, 23.4], 13));
+    for (const x of [-15, -4.85, 4.85, 15]) barrio.add(caja(0.16, 6.7, 0.16, '#3a3f4b', { x, y: SUELO, z: 23.4 }));
     // Jardín de la casa
     barrio.add(en(kit.toborochi(5), -4.7, SUELO, 6.2), en(kit.toborochi(3.4), 6.3, SUELO, 6.6));
     for (const s of [-1, 1]) {

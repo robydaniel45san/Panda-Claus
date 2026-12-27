@@ -88,5 +88,9 @@ Todas las piezas devuelven un `Object3D` con el origen en el **centro de su base
 - `trineo()` mira a +Z, mide unos 3.2 de largo. `paraba(color)` tiene `userData.alas(t)` para aletear
 - `noche(escena, {arriba, abajo, niebla, cerca, lejos, estrellas, luna})` cielo, niebla y luces base con sombras. **Llámalo siempre primero.** Devuelve `{ sol }`; mueve `sol.target.position` y `sol.position` si el nivel es largo
 - `estallido(escena, pos, color, n=24, fuerza=5)` partículas que se borran solas
+- `vestir({ teja: '#b5532f', madera: [...] })` da textura a todas las piezas de esos colores. Se llama antes de crear piezas. Superficies: `baldosa adoquin ladrillo madera nieve tierra asfalto pasto revoque teja parquet panel alfombra`
+- `colores(opc)` material por color de vértice que conserva las texturas; `claseDe(material)` da el número para el atributo `clase` si sueldas mallas a mano
+- `horizonte(escena, {tipo, ...})` fondo lejano y `charcos([[x, z, radio], ...], color)` manchas de luz en el piso
+- Muebles y calle listos en `src/niveles/comun/ambiente.js`; decorado de los minijuegos en `src/multi/decorado.js`
 - `azar(semilla)` generador 0..1 repetible
 - `COLORES`: `verde rojo blanco oscuro gris madera dorado piel cielo rosa azul`

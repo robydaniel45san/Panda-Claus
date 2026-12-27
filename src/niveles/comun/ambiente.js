@@ -168,7 +168,7 @@ export function vestirCasa({ kit, escena }, { barrio, sala, suelo }) {
   pal(0.62, 1.2, 0, 0.07, 0.62, 0.07); pal(0.8, 1.76, 0, 0.46, 0.07, 0.24); pal(0.8, 1.96, 0, 0.36, 0.07, 0.24); for (const z of [-0.16, 0.16]) { pal(0.66, 2, z, 0.06, 0.5, 0.06); pal(0.78, 2.24, z, 0.26, 0.06, 0.06); pal(0.56, 2.42, z, 0.24, 0.06, 0.06); } reno.add(caja(0.13, 0.13, 0.13, C.rojo, { x: 1.06, y: 1.78, ...luz('#ff3b47', 2.2) }));
   poner(barrio, reno, 7.6, Y, 3.6, 2.5);
   // Vereda: faroles, banca, tacho y auto estacionado con su regalo
-  const faroles = [[-6.4, 9.9], [6.4, 9.9], [-13, 19.4], [0, 19.6], [13, 19.4]];
+  const faroles = [[-6.4, 9.9], [6.4, 9.9], [-13, 19.4], [-5.6, 19.6], [13, 19.4]];
   for (const [x, z] of faroles) poner(barrio, farola(kit), x, Y, z);
   escena.add(kit.charcos([...faroles.map(([x, z]) => [x, z, 4.4]), [0, 5.6, 2.6], [-3.2, 1.6, 2.4], [3.2, 1.6, 2.4], [7.6, 3.6, 1.8]], '#ffb866', 0.36, Y + 0.05));
   poner(barrio, banca(kit), 9.6, Y, 9.7, 0); poner(barrio, tacho(kit), 4.4, Y, 9.9); poner(barrio, bicicleta(kit, '#d92f3a'), -3.4, Y, 9.2, Math.PI / 2);
