@@ -112,7 +112,7 @@ export default {
           if (f.t <= 0) { kit.estallido(escena, [f.x + (r() - 0.5) * 4, 11 + r() * 5, f.z], ['#ffbd4a', '#ff6179', '#7de4c0'][Math.floor(r() * 3)], 30, 7); f.t = 2.3 + r() * 2.8; }
         }
         // Con el teléfono parado se verían cortados: pasan al frente, a los lados de don Percy
-        const parado = innerWidth < innerHeight; duende.position.x = parado ? 3 : 18; duende.position.z = parado ? 14 : 10.5; viudita.position.x = parado ? -3 : -19.4; viudita.position.z = parado ? 14 : 5;
+        const parado = ctx.camara.aspect < 1; duende.position.x = parado ? 3 : 18; duende.position.z = parado ? 14 : 10.5; viudita.position.x = parado ? -3 : -19.4; viudita.position.z = parado ? 14 : 5;
         duende.position.y = Math.abs(Math.sin(t * 5)) * 0.35; duende.rotation.y = -0.35 + Math.sin(t * 2.5) * 0.3;
         viudita.position.y = 0.3 + Math.sin(t * 1.3) * 0.14; viudita.rotation.y = 0.45 + Math.sin(t * 0.6) * 0.25;
         gente.forEach((g, i) => { g.position.y = Math.max(0, Math.sin(t * 2 + i) - 0.25) * Math.abs(Math.sin(t * 9 + i)) * 0.7; });
