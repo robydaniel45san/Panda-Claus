@@ -1,5 +1,6 @@
 import { decorarMexico } from '../decorado.js';
 import { vidaMexico } from '../vida.js';
+import { crearTorpeza, guia } from '../ayudas.js';
 // Posada en el patio: romper la piñata y juntar la fruta.
 export default {
   id: 'mexico', pais: 'México', titulo: 'La piñata', lugar: [-99, 19],
@@ -9,6 +10,7 @@ export default {
   dato: 'Las piñatas de estrella de siete picos son una tradición de las posadas mexicanas.',
   segundos: 60, musica: 'posada',
   crear(ctx) {
+    const torpe = crearTorpeza(ctx, { demora: [0.5, 0.22, 0.02], velocidad: [0.66, 0.84, 1], error: [0.2, 0.08, 0.01] });
     const { THREE, escena, kit, jugadores, colisiones } = ctx;
     kit.vestir({ teja: '#b5532f', revoque: ['#f0c89a', '#e8b78a', '#9b593a', '#c9704a'], madera: ['#754535', '#6b3d2c', '#5e3b2a', '#a8733f', '#4b3028'] });
     kit.noche(escena, { arriba: '#11152e', abajo: '#753b51', niebla: '#5b3650', cerca: 42, lejos: 150, nubes: 0.5, luz: '#ffe8cc', fuerza: 2.1, ambiente: '#b4a6ea', piso: '#6b5560', relleno: 1.3 });
@@ -88,12 +90,17 @@ export default {
       espera = 3; golpes = 0; ciclo++;
     };
     return {
+      prueba: { ver() { return { pinata: pi.position, dulces: dulces.filter((d) => d.m.visible).map((d) => d.m.position) }; } },
       pensar(j, dt) {
-        const e = estado[j.i], m = j.mando, a = e.fase + j.i * 0.12;
-        const tx = Math.sin(a) * 2.2, tz = Math.cos(a) * 2.2, dx = tx - j.pos.x, dz = tz - j.pos.z, d = Math.hypot(dx, dz);
-        if (d > 0.65) { m.x = dx / d; m.y = -dz / d; }
-        e.bot -= dt; if (e.bot <= 0) { m.b = true; e.bot = 0.63 + r() * 0.28 + j.i * 0.025; }
+        guia(ctx, 'Golpea la piñata', j);
+        const e = estado[j.i], m = j.mando;
+        let objetivo = pi.position, premio = Infinity;
+        for (const d of dulces) if (d.m.visible) { const q = Math.hypot(j.pos.x - d.m.position.x, j.pos.z - d.m.position.z); if (q < premio) { premio = q; objetivo = d.m.position; } }
+        const dx = objetivo.x - j.pos.x, dz = objetivo.z - j.pos.z, d = Math.hypot(dx, dz);
+        if (d > 0.45) { m.x = dx / d; m.y = -dz / d; }
+        e.bot -= dt; if (e.bot <= 0) { m.b = true; const f = [0.84, 0.66, 0.42][Math.max(0, Math.min(2, ctx.nivel ?? 0))]; e.bot = f + r() * f * 0.25 + j.i * 0.025; }
         if (j.i === 2 && r() < dt * 0.45) m.a = true;
+        torpe(j, dt);
       },
       update(dt, t, jugando) {
         vida(t);
@@ -102,11 +109,11 @@ export default {
         pi.rotation.z = balance; pi.rotation.x = Math.sin(t * 0.9) * 0.17;
         if (espera > 0) espera -= dt;
         for (const j of jugadores) {
-          const e = estado[j.i], m = j.mando; e.cd = Math.max(0, e.cd - dt); e.fase += dt * (0.45 + j.i * 0.035);
+          const e = estado[j.i], m = j.mando; guia(ctx, 'Golpea la piñata', j); e.cd = Math.max(0, e.cd - dt); e.fase += dt * (0.45 + j.i * 0.035);
           if (jugando && m.a && j.enSuelo) j.saltar();
           j.mover(dt, colisiones);
           if (jugando && m.b && e.cd <= 0 && Math.hypot(j.pos.x - pi.position.x, j.pos.z - pi.position.z) < 3.1 && Math.abs(j.pos.y + 1 - pi.position.y) < 4 && espera <= 0) {
-            e.cd = 0.6; golpes++; j.sumar(1); ctx.flotante('+1', j.pos, j.color); kit.estallido(escena, pi.position, '#ffdc6b', 10, 2); if (golpes >= 8) soltar();
+            e.cd = 0.6; golpes++; const min = Math.min(...jugadores.map((k) => k.puntos)), pts = 1 + (j.puntos <= min ? 2 : 0); j.sumar(pts); ctx.flotante(`+${pts} golpe${pts > 1 ? ' y remontada' : ''}`, j.pos, j.color); kit.estallido(escena, pi.position, '#ffdc6b', 10, 2); if (golpes >= 8) soltar();
           }
           for (const d of dulces) if (d.m.visible) {
             d.v.y -= 8 * dt; d.m.position.addScaledVector(d.v, dt); d.v.multiplyScalar(Math.max(0, 1 - dt * 0.65)); d.vivo -= dt;

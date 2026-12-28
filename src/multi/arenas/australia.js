@@ -1,4 +1,5 @@
 // Navidad de verano: toma los regalos antes de que la marea los vuelva a llevar.
+import { crearTorpeza, guia } from '../ayudas.js';
 export default {
   id: 'australia', pais: 'Australia', titulo: 'Navidad en la playa', lugar: [134, -25],
   regla: 'Junta los regalos de la orilla y esquiva la ola grande.',
@@ -7,6 +8,7 @@ export default {
   dato: 'En Australia, la Navidad cae en verano y es común celebrarla al aire libre, incluso en la playa.',
   segundos: 65, musica: 'vuelo',
   crear(ctx) {
+    const torpe = crearTorpeza(ctx, { demora: [0.72, 0.45, 0.02], velocidad: [0.5, 0.7, 1], error: [0.38, 0.22, 0.01] });
     const { THREE, escena, kit, jugadores, colisiones, audio, hud } = ctx, azar = kit.azar(13425);
     kit.vestir({ tierra: ['#e8c987'], madera: ['#a46b42', '#79533a'] });
     kit.noche(escena, { arriba: '#538bb1', abajo: '#f4bd83', niebla: '#b7d4d5', cerca: 38, lejos: 120, estrellas: 0, luna: false, nubes: 0.65, luz: '#ffe3b4', fuerza: 2.1, ambiente: '#b7e0ed', piso: '#9db8a7', relleno: 1.4 });
@@ -84,6 +86,7 @@ export default {
     const dist = (x, z, p) => Math.hypot(x - p.x, z - p.z), zonaMojada = (j) => j.pos.z < -5.7;
     let grande = 15, faseOla = 0, olaT = 0;
     function pensar(j, dt) {
+      guia(ctx, 'Agarra un regalo', j);
       const e = estado[j.i], m = j.mando; e.cambio -= dt; e.gatillo -= dt;
       let objetivo = null, menor = Infinity;
       for (const r of regalos) if (!r.tomado && r.espera < 0.8) { const d = dist(j.pos.x, j.pos.z, r); if (d < menor) { menor = d; objetivo = r; } }
@@ -93,6 +96,7 @@ export default {
       if (faseOla === 1 && zonaMojada(j) && j.enSuelo && e.gatillo < 0 && azar() < 0.72) { m.a = true; e.gatillo = 1.1; }
       if (menor > 2.5 && menor < 8 && e.gatillo < 0 && azar() < 0.28) { m.b = true; e.gatillo = 1.45; }
       if (j.enSuelo && azar() < dt * 0.08) m.a = true;
+      torpe(j, dt);
     }
     function update(dt, t, jugando) {
       grande -= dt;
@@ -130,6 +134,6 @@ export default {
       }
       ctx.camaraGrupo(dt, { altura: 0.85, distancia: 0.86, min: 23, max: 31, centro: [0, 0, -1.5] });
     }
-    return { update, pensar, dispose() { paredOla.removeFromParent(); espumaOla.removeFromParent(); sombraOla.removeFromParent(); } };
+    return { update, pensar, prueba: { ver(j) { return { regalos: regalos.filter((r) => !r.tomado && r.espera <= 0).map((r) => ({ x: r.x, z: r.z, dorado: r.dorado })), ola: { fase: faseOla, z: paredOla.position.z }, seguros: seguros.map(([x, z]) => ({ x, z })) }; } }, dispose() { paredOla.removeFromParent(); espumaOla.removeFromParent(); sombraOla.removeFromParent(); } };
   }
 };

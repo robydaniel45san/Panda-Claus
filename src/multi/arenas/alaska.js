@@ -1,5 +1,6 @@
 import { decorarAlaska } from '../decorado.js';
 import { vidaAlaska } from '../vida.js';
+import { crearTorpeza, guia } from '../ayudas.js';
 // Alaska: guerra de bolas de nieve bajo la aurora.
 const R = 11.5, CARGA = 3;
 
@@ -11,6 +12,7 @@ export default {
   dato: 'En North Pole, Alaska, las calles tienen nombres navideños y los postes parecen bastones de caramelo.',
   segundos: 60, musica: 'nieve',
   crear(ctx) {
+    const torpe = crearTorpeza(ctx, { demora: [0.38, 0.24, 0.02], velocidad: [0.72, 0.82, 1], error: [0.22, 0.26, 0.01] });
     const { THREE, escena, kit, audio, jugadores, colisiones } = ctx, C = kit.COLORES;
     kit.vestir({ nieve: ['#eaf2fa', '#dbe8f4', '#dfeaf5'], madera: ['#5b3a22', '#6d4529', '#7a4b2a', '#4a2c18'], ladrillo: '#8a5a4a' });
     kit.noche(escena, { arriba: '#081230', abajo: '#1f5a6b', niebla: '#2b5870', cerca: 38, lejos: 135, nubes: 0.25, aurora: '#2fe39a', luz: '#fff0d8', fuerza: 1.9, ambiente: '#a9c4ff', piso: '#5d6f92', relleno: 1.25 });
@@ -71,6 +73,7 @@ export default {
 
     // Bolas de nieve: fondo común reutilizable
     const bolas = Array.from({ length: 40 }, () => { const m = kit.esfera(0.24, '#ffffff'); m.visible = false; escena.add(m); return { m, v: new THREE.Vector3(), de: null, t: 0 }; });
+    const botAzar = jugadores.map((j) => kit.azar(944 + j.i));
     const estado = jugadores.map((j, i) => {
       const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
       j.poner(Math.cos(a) * 8, 0, Math.sin(a) * 8, Math.atan2(-Math.cos(a), -Math.sin(a)));
@@ -93,22 +96,24 @@ export default {
 
     return {
       pensar(j, dt, t) {
+        guia(ctx, 'Apunta al primero', j);
         const e = estado[j.i], m = j.mando;
         e.cambio -= dt;
         if (e.cambio <= 0 || !e.objetivo) {
-          e.cambio = 0.8 + Math.random() * 1.2;
+          e.cambio = 0.8 + botAzar[j.i]() * 1.2;
           const otros = jugadores.filter((k) => k !== j).sort((a, b) => d2(a.pos, j.pos) - d2(b.pos, j.pos));
-          e.objetivo = Math.random() < 0.7 ? otros[0] : otros[(Math.random() * 3) | 0];
-          const a = Math.random() * 6.28, d = 4 + Math.random() * 3; e.ruta.set(e.objetivo.pos.x + Math.cos(a) * d, 0, e.objetivo.pos.z + Math.sin(a) * d).clampLength(0, R - 1);
+          const ra = botAzar[j.i](); e.objetivo = ra < 0.7 ? otros[0] : otros[(ra * 3) | 0];
+          const a = botAzar[j.i]() * 6.28, d = 4 + botAzar[j.i]() * 3; e.ruta.set(e.objetivo.pos.x + Math.cos(a) * d, 0, e.objetivo.pos.z + Math.sin(a) * d).clampLength(0, R - 1);
         }
         e.gatillo -= dt;
         const dx = e.objetivo.pos.x - j.pos.x, dz = e.objetivo.pos.z - j.pos.z, d = Math.hypot(dx, dz);
         if (e.balas > 0 && e.gatillo < 0 && d < 10) {
-          const error = Math.sin(t * 3 + j.i * 2) * 0.32, a = Math.atan2(dx, dz) + error;
+          const error = Math.sin(t * 3 + j.i * 2) * [0.72, 0.48, 0.32][Math.max(0, Math.min(2, ctx.nivel ?? 0))], a = Math.atan2(dx, dz) + error;
           m.x = Math.sin(a); m.y = -Math.cos(a); m.aSost = e.fuerza < d / 18;
-          if (!m.aSost) e.gatillo = 0.7 + Math.random() * 1.1;
+          if (!m.aSost) e.gatillo = 0.7 + botAzar[j.i]() * 1.1;
         } else { const rx = e.ruta.x - j.pos.x, rz = e.ruta.z - j.pos.z, q = Math.hypot(rx, rz); if (q > 0.6) { m.x = rx / q; m.y = -rz / q; } }
-        for (const b of bolas) if (b.m.visible && b.de !== j && b.m.position.distanceTo(j.pos) < 3.6 && Math.random() < dt * 2.2) m.b = true;
+        for (const b of bolas) if (b.m.visible && b.de !== j && b.m.position.distanceTo(j.pos) < 3.6 && botAzar[j.i]() < dt * 2.2) m.b = true;
+        torpe(j, dt);
       },
       update(dt, t, jugando) {
         vida(t);
@@ -118,6 +123,7 @@ export default {
         const primeros = lider();
         for (const j of jugadores) {
           const e = estado[j.i], m = j.mando;
+          guia(ctx, 'Apunta al primero', j);
           e.pausa -= dt; e.rodar -= dt;
           if (e.balas < CARGA && (e.recarga -= dt) <= 0) { e.balas++; e.recarga = 1; }
           if (jugando && j.aturdido <= 0) {
@@ -143,7 +149,7 @@ export default {
             if (estado[j.i].rodar > 0.6) continue;
             fin = true;
             if (j.aturdido > 0 || !jugando) continue;
-            const n = primeros.includes(j) && !primeros.includes(b.de) ? 2 : 1;
+            const n = (primeros.includes(j) && !primeros.includes(b.de) ? 2 : 1) + (b.de.puntos <= Math.min(...jugadores.map((k) => k.puntos)) ? 1 : 0);
             b.de.sumar(n); j.empujar(b.v.x * 0.35, 3.5, b.v.z * 0.35, 0.75); audio.efecto('golpe');
             ctx.flotante(n > 1 ? '+2 ¡al primero!' : '+1', j.pos, b.de.color); kit.estallido(escena, p, '#ffffff', 26, 4);
           }

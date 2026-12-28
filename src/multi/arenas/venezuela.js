@@ -1,5 +1,6 @@
 import { casaColonial, decorarVenezuela } from '../decorado.js';
 import { vidaVenezuela } from '../vida.js';
+import { crearTorpeza, guia } from '../ayudas.js';
 // La patinata: vuelta navideña alrededor de una plaza caraqueña.
 const RX = 15, RZ = 9, CONTROLES = 8;
 
@@ -11,7 +12,8 @@ export default {
   dato: 'En Caracas, las patinatas navideñas cierran calles para que la gente patine rumbo a las misas de aguinaldo.',
   segundos: 75, musica: 'gaita',
   crear(ctx) {
-    const { THREE, escena, kit, jugadores, colisiones, audio } = ctx;
+    const torpe = crearTorpeza(ctx, { demora: [0.43, 0.43, 0.02], velocidad: [0.59, 0.63, 1], error: [0.28, 0.23, 0.01] });
+    const { THREE, escena, kit, jugadores, colisiones, audio } = ctx, azar = kit.azar(7801);
     kit.vestir({ teja: ['#c4633f', '#b4532f'], revoque: ['#f0bd69', '#d87568', '#7e9aa3', '#e4d2a0', '#b9787a', '#8ba778', '#f4eee2', '#fff8ee', '#cbb38d'], pasto: ['#4b805e', '#5e9164'], madera: ['#a66b43', '#9c5542', '#704b3e', '#2f7a52'] });
     kit.noche(escena, { arriba: '#ed9b9b', abajo: '#f7c7a2', niebla: '#efb6a5', cerca: 60, lejos: 175, estrellas: 0, luna: false, nubes: 0.75, luz: '#ffd9a0', fuerza: 2.6, ambiente: '#ffd9d0', piso: '#8f7a6a', relleno: 1.3 });
     kit.horizonte(escena, { dentro: 19, y: -0.6, suelo: '#8fa572', tipo: 'montes', color: '#5b8a63', alto: 13, cerca: 66, lejos: 95, cuantos: 26 });
@@ -89,18 +91,22 @@ export default {
       e.sinControl = 0; e.patin = 0.6;
     }
     return {
+      prueba: { ver(j) { return { arco: puntos[estado[j.i].cp % CONTROLES], cp: estado[j.i].cp }; } },
       pensar(j, dt, t) {
+        guia(ctx, 'Sigue el arco brillante', j);
         const e = estado[j.i], m = j.mando, a = e.cp / CONTROLES * Math.PI * 2, tx = RX * Math.cos(a + 0.12) + e.offset, tz = RZ * Math.sin(a + 0.12);
         const dx = tx - j.pos.x, dz = tz - j.pos.z, d = Math.hypot(dx, dz);
         if (d > 0.5) { m.x = Math.max(-1, Math.min(1, dx / d)); m.y = Math.max(-1, Math.min(1, -dz / d)); }
         e.impulso -= dt; if (e.impulso <= 0.08 && d > 2.2) m.a = true;
-        if (Math.random() < dt * 0.05 && j.enSuelo) m.b = true;
-        if (Math.random() < dt * 0.055) { m.x += (Math.random() - 0.5) * 0.5; m.y += (Math.random() - 0.5) * 0.4; }
+        if (azar() < dt * 0.05 && j.enSuelo) m.b = true;
+        if (azar() < dt * 0.055) { m.x += (azar() - 0.5) * 0.5; m.y += (azar() - 0.5) * 0.4; }
+        torpe(j, dt);
       },
       update(dt, t, jugando) {
         vida(t);
         for (const j of jugadores) {
           const e = estado[j.i], m = j.mando;
+          guia(ctx, `Sigue arco ${e.cp + 1}`, j);
           e.impulso = Math.max(0, e.impulso - dt); e.patin = Math.max(0, e.patin - dt); e.charco = Math.max(0, e.charco - dt);
           j.agarre = e.charco > 0 ? 0.65 : 2.1; j.velocidad = e.patin > 0 ? 5.5 : 9;
           if (jugando && j.aturdido <= 0) {

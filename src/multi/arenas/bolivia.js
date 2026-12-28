@@ -1,3 +1,4 @@
+import { crearTorpeza, guia } from '../ayudas.js';
 import { crearLeyenda } from '../../modelos/leyendas.js';
 import { crearCampanario, crearCatedral, crearCristo, crearCruceno, crearMision, crearPerezoso } from '../../modelos/crucenos.js';
 // Fiesta navideña cruceña y carrera del palo encebado.
@@ -9,6 +10,7 @@ export default {
   dato: 'El cuñapé y el somó son sabores muy queridos del oriente boliviano.',
   segundos: 70, musica: 'camino',
   crear(ctx) {
+    const nivel = Math.max(0, Math.min(2, ctx.nivel ?? 0)), torpe = crearTorpeza(ctx, { demora: [0.5, 0.03, 0.01], velocidad: [0.7, 0.98, 1], error: [0.5, 0.03, 0.02] });
     const { THREE, escena, kit, jugadores } = ctx, C = kit.COLORES;
     kit.noche(escena, { arriba: '#131c45', abajo: '#d9694f', niebla: '#7a4350', cerca: 45, lejos: 165, estrellas: 360, nubes: 0.7, luz: '#ffdcb0', fuerza: 2.3, ambiente: '#b9b4f0', piso: '#7a4a38', relleno: 1.35 });
     kit.horizonte(escena, { dentro: 16, y: -0.62, suelo: '#7d5a48', tipo: 'ciudad', color: '#5a3b4e', alto: 9, semilla: 11 });
@@ -123,17 +125,21 @@ export default {
     });
 
     return {
+      prueba: { ver(j) { const e = estados[j.i]; return { franja: (Math.sin(e.fase) + 1) / 2 }; } },
       pensar(j, dt, t) {
+        guia(ctx, 'Mantente en verde', j);
         const e = estados[j.i];
-        const u = (Math.sin(e.fase) + 1) / 2;
+        const demoraBot = [0.4, 0.03, 0.01][Math.max(0, Math.min(2, ctx.nivel ?? 0))];
+        const u = (Math.sin(e.fase + demoraBot * (2.25 + j.i * 0.055)) + 1) / 2;
         // Los bots esperan la franja verde; una pausa breve distinta les da ritmo propio.
         e.accion -= dt;
-        const espera = [0.48, 0.58, 0.82, 0.67][j.i];
-        if (e.accion <= 0 && u > 0.44 && u < 0.6) {
+        const espera = [0.48, 0.58, 0.82, 0.67][j.i] * [1.25, 0.65, 0.1][nivel], ancho = [0.15, 0.28, 0.3][nivel];
+        if (e.accion <= 0 && u > 0.52 - ancho / 2 && u < 0.52 + ancho / 2) {
           j.mando.a = true; e.accion = espera + e.bot() * 0.12;
         } else if (e.accion <= 0 && u > 0.36 && u < 0.66 && e.bot() < 0.04) {
           j.mando.b = true; e.accion = 1.5;
         }
+        torpe(j, dt);
       },
       update(dt, t, jugando) {
         for (const f of fuegos) {
@@ -160,7 +166,7 @@ export default {
                 const sube = (perfecto ? 1.8 : 1.1) + (e.bonus > 0 ? 0.3 : 0);
                 j.pos.y = Math.min(posteH + 0.3, j.pos.y + sube); e.bonus = Math.max(0, e.bonus - 1);
                 const nuevo = Math.floor(j.pos.y / 3);
-                if (nuevo > e.puntosAltura) { j.sumar(nuevo - e.puntosAltura); e.puntosAltura = nuevo; ctx.flotante(`+${nuevo - e.puntosAltura || 1}`, j.pos, j.color); }
+                if (nuevo > e.puntosAltura) { const max = Math.max(...jugadores.map((k) => k.puntos)), min = Math.min(...jugadores.map((k) => k.puntos)); j.sumar(nuevo - e.puntosAltura + (j.puntos < max ? 1 : 0) + (j.puntos <= min ? [4, 2, 1][nivel] : 0)); e.puntosAltura = nuevo; ctx.flotante(`+${nuevo - e.puntosAltura || 1}`, j.pos, j.color); }
                 if (j.pos.y >= posteH) {
                   j.sumar(5); ctx.flotante('+5 premio', j.pos, '#ffd34f'); kit.estallido(escena, [xP[j.i], posteH, 0], '#ffd34f', 36, 6);
                   j.pos.y = 0; e.puntosAltura = 0; e.resbaloso = Math.min(0.75, e.resbaloso + 0.12);

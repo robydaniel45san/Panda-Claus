@@ -1,4 +1,5 @@
 import { decorarSilicon } from '../decorado.js';
+import { crearTorpeza, guia } from '../ayudas.js';
 // Deploy de viernes: una entrega navideña en un garaje de startups.
 import { vidaSilicon } from '../vida.js';
 export default {
@@ -9,6 +10,7 @@ export default {
   dato: 'Silicon Valley debe su nombre al silicio usado para fabricar semiconductores.',
   segundos: 70, musica: 'tech',
   crear(ctx) {
+    const torpe = crearTorpeza(ctx, { demora: [0.92, 0.42, 0.02], velocidad: [0.36, 0.75, 1], error: [0.5, 0.15, 0.01] });
     const { THREE, escena, kit, audio, hud, jugadores, colisiones } = ctx, C = kit.COLORES;
     kit.vestir({ madera: ['#b07852', '#70462e', '#c9a271'], revoque: ['#c9a56b', '#b98f56', '#25313a'] });
     kit.noche(escena, { arriba: '#071525', abajo: '#3a5a86', niebla: '#2a4460', cerca: 34, lejos: 130, estrellas: 220, luna: false, nubes: 0.4, luz: '#ffe6c8', fuerza: 1.7, ambiente: '#9fb8ff', piso: '#3d3a52', relleno: 1.3 });
@@ -111,9 +113,9 @@ export default {
     };
     const puntuar = (j, n, pos) => {
       let total = n;
-      if (!j.humano) {
-        const mayor = Math.max(...jugadores.filter((k) => !k.humano).map((k) => k.puntos));
-        total += Math.min(2, Math.max(0, Math.ceil((mayor - j.puntos) * 0.35)));
+      {
+        const mayor = Math.max(...jugadores.map((k) => k.puntos));
+        total += Math.min(2, Math.max(0, Math.ceil((mayor - j.puntos) * 0.5)));
       }
       j.sumar(total); ctx.flotante(`+${total} a PRODUCCIÓN`, pos, '#48f0b4'); audio.efecto('exito');
     };
@@ -124,6 +126,7 @@ export default {
       c.feature = valor === 3; c.vivo = true; c.m.visible = true; c.sombra.visible = true; c.m.position.set(j.pos.x + x * 0.75, j.pos.y + 1.5, j.pos.z + z * 0.75); c.vy = 3.5; c.vx = x * 9; c.vz = z * 9; c.thrower = j; c.lanzado = true;
     }
     function pensar(j, dt, t) {
+      guia(ctx, estado[j.i].carga.length ? 'Lleva carga a producción' : 'Agarra un cubo', j);
       const e = estado[j.i], m = j.mando; e.cambio -= dt; e.gatillo -= dt;
       let objetivo = null;
       if (e.carga.length) { objetivo = zona; }
@@ -144,6 +147,7 @@ export default {
       if (e.carga.length && e.gatillo < 0 && alea() < 0.12) { m.a = true; e.gatillo = 0.7; }
       const rival = jugadores.find((k) => k !== j && estado[k.i].carga.length && dist(j.pos.x, j.pos.z, k.pos) < 2);
       if (rival && e.gatillo < 0 && alea() < 0.25) m.b = true;
+      torpe(j, dt);
     }
     function update(dt, t, jugando) {
       vida(t);
@@ -177,7 +181,7 @@ export default {
         j.mover(dt, colisiones);
         if (jugando && j.aturdido <= 0) {
           if (dist(j.pos.x, j.pos.z, zona) < (j.humano ? 3.2 : 4.1) && e.carga.length) { const n = e.carga.reduce((a, b) => a + b, 0); e.carga.length = 0; puntuar(j, n, j.pos); }
-          for (const c of cubos) if (c.vivo && !c.lanzado && e.carga.length < 3 && Math.hypot(j.pos.x - c.m.position.x, j.pos.z - c.m.position.z) < (j.humano ? 1.05 : 1.45) && c.m.position.y < 0.9) cargar(j, e, c);
+          for (const c of cubos) if (c.vivo && !c.lanzado && e.carga.length < 3 && Math.hypot(j.pos.x - c.m.position.x, j.pos.z - c.m.position.z) < (j.humano ? 1.45 : 1.45) && c.m.position.y < 0.9) cargar(j, e, c);
         }
         e.iconos.forEach((m, i) => { m.visible = i < e.carga.length; if (m.visible) { m.position.set(j.pos.x + (i - (e.carga.length - 1) / 2) * 0.34, j.pos.y + 1.95 + i * 0.28, j.pos.z); m.rotation.y += dt * 0.8; } });
       }
@@ -205,6 +209,6 @@ export default {
       }
       ctx.camaraGrupo(dt, { altura: 0.72, distancia: 1.08, min: 15, max: 22, centro: [0, 0, 0] });
     }
-    return { update, pensar, dispose() { for (const c of cubos) { c.m.removeFromParent(); c.sombra.removeFromParent(); } for (const b of bugs) b.m.removeFromParent(); for (const e of estado) e.iconos.forEach((m) => m.removeFromParent()); prod.removeFromParent(); } };
+    return { update, pensar, prueba: { ver(j) { return { carga: estado[j.i].carga.length, cubos: cubos.filter((c) => c.vivo && !c.lanzado).map((c) => c.m.position), zona: { x: zona.x, z: zona.z } }; } }, dispose() { for (const c of cubos) { c.m.removeFromParent(); c.sombra.removeFromParent(); } for (const b of bugs) b.m.removeFromParent(); for (const e of estado) e.iconos.forEach((m) => m.removeFromParent()); prod.removeFromParent(); } };
   }
 };

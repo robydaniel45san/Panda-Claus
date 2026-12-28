@@ -1,4 +1,5 @@
 // Mercadito navideño: cada encargo vuelve a la caseta que lo pidió.
+import { crearTorpeza, guia } from '../ayudas.js';
 export default {
   id: 'alemania', pais: 'Alemania', titulo: 'Mercadito de Navidad', lugar: [10, 51],
   regla: 'Lleva cada adorno a la caseta que lo pide.',
@@ -7,6 +8,7 @@ export default {
   dato: 'En muchos mercados navideños alemanes se venden adornos hechos a mano y pan de especias.',
   segundos: 65, musica: 'azotea',
   crear(ctx) {
+    const torpe = crearTorpeza(ctx, { demora: [0.9, 0.55, 0.02], velocidad: [0.42, 0.62, 1], error: [0.4, 0.27, 0.01] });
     const { THREE, escena, kit, jugadores, colisiones, audio, hud } = ctx, azar = kit.azar(610);
     kit.vestir({ nieve: ['#edf3f5', '#dce7ec'], madera: ['#70452d', '#96613b', '#b47a4a'], revoque: ['#e9d7b5', '#d4c19e'] });
     kit.noche(escena, { arriba: '#0f1a3a', abajo: '#4a5a92', niebla: '#33406c', cerca: 34, lejos: 110, estrellas: 90, luna: false, luz: '#ffe5bd', fuerza: 1.15, ambiente: '#93a9e0', piso: '#4a4a66', relleno: 0.85 });
@@ -111,6 +113,7 @@ export default {
     let resbala = 0, proxima = 20, aviso = 0;
     function pensar(j, dt) {
       const e = estado[j.i], m = j.mando; e.cambio -= dt; e.gatillo -= dt;
+      guia(ctx, e.carga >= 0 ? 'Entrega en su caseta' : 'Agarra un adorno', j);
       let target;
       if (e.carga >= 0) { const p = casetas[e.carga]; target = { x: p.x, z: p.z + 2.15 }; }
       else { let mejor = null, dmin = Infinity; for (const it of items) if (it.libre) { const d = dist(j.pos.x, j.pos.z, it.m.position); if (d < dmin) { mejor = it; dmin = d; } } target = mejor ? { x: mejor.m.position.x, z: mejor.m.position.z } : mesaPos; }
@@ -120,6 +123,7 @@ export default {
       if (e.carga < 0 && e.gatillo <= 0 && d < 1.3) { e.gatillo = 0.55 + azar(); if (azar() < 0.8) m.a = true; }
       const rival = jugadores.find((k) => k !== j && estado[k.i].carga >= 0 && dist(j.pos.x, j.pos.z, k.pos) < 1.5); if (rival && e.gatillo < 0 && azar() < 0.3) m.b = true;
       if (j.enSuelo && azar() < dt * 0.08) m.a = true;
+      torpe(j, dt);
     }
     function update(dt, t, jugando) {
       proxima -= dt; aviso -= dt;
@@ -135,8 +139,8 @@ export default {
         }
         j.mover(dt, colisiones);
         if (jugando && j.aturdido <= 0) {
-          if (e.carga >= 0 && dist(j.pos.x, j.pos.z, casetas[e.carga]) < (j.humano ? 2.2 : 2.45)) { const pts = casetas[e.carga].oro ? 4 : 2; j.sumar(pts); ctx.flotante(`+${pts}`, j.pos, casetas[e.carga].oro ? '#ffc53d' : j.color); audio.efecto('exito'); e.carga = -1; }
-          if (e.carga < 0) for (const it of items) if (it.libre && dist(j.pos.x, j.pos.z, it.m.position) < (j.humano ? 1.15 : 1.3)) { it.libre = false; it.m.visible = false; e.carga = it.tipo; break; }
+          if (e.carga >= 0 && dist(j.pos.x, j.pos.z, casetas[e.carga]) < (j.humano ? 2.35 : 2.45)) { const base = casetas[e.carga].oro ? 4 : 2, min = Math.min(...jugadores.map((k) => k.puntos)), pts = base + (j.puntos <= min ? 1 : 0); j.sumar(pts); ctx.flotante(`+${pts}`, j.pos, casetas[e.carga].oro ? '#ffc53d' : j.color); audio.efecto('exito'); e.carga = -1; }
+          if (e.carga < 0) for (const it of items) if (it.libre && dist(j.pos.x, j.pos.z, it.m.position) < (j.humano ? 1.2 : 1.3)) { it.libre = false; it.m.visible = false; e.carga = it.tipo; break; }
         }
         if (e.carga >= 0) { const it = items[e.carga]; it.m.visible = true; it.m.position.set(j.pos.x, j.pos.y + 1.95, j.pos.z); }
       }
@@ -144,6 +148,6 @@ export default {
       for (const it of items) if (!it.libre && !jugadores.some((j) => estado[j.i].carga === it.tipo)) { it.libre = true; it.m.visible = true; it.m.position.set((azar() - 0.5) * 1.1, 0.32, (azar() - 0.5) * 0.9); }
       ctx.camaraGrupo(dt, { altura: 0.9, distancia: 0.82, min: ctx.camara.aspect < 1 ? 35 : 25, max: ctx.camara.aspect < 1 ? 40 : 32, centro: [0, 0, 0] });
     }
-    return { update, pensar };
+    return { update, pensar, prueba: { ver(j) { const e = estado[j.i]; return { carga: e.carga, objetos: items.filter((it) => it.libre).map((it) => ({ tipo: it.tipo, x: it.m.position.x, z: it.m.position.z })), casetas: casetas.map((c) => ({ x: c.x, z: c.z + 2.15, tipo: c.tipo })) }; } } };
   }
 };

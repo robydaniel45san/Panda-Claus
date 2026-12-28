@@ -1,5 +1,6 @@
 import { decorarJapon } from '../decorado.js';
 import { vidaJapon } from '../vida.js';
+import { crearTorpeza, guia } from '../ayudas.js';
 // Daruma-san ga koronda: avanza por la calle cuando Daruma mira al otro lado.
 export default {
   id: 'japon', pais: 'Japón', titulo: 'Daruma-san ga koronda', lugar: [139, 36],
@@ -9,6 +10,7 @@ export default {
   dato: 'En Japón, las iluminaciones de invierno llenan de luz azul y blanca las noches frías.',
   segundos: 70, musica: 'matsuri',
   crear(ctx) {
+    const torpe = crearTorpeza(ctx, { demora: [0.56, 0.32, 0.01], velocidad: [0.68, 0.82, 1], error: [0.28, 0.22, 0.01] });
     const { THREE, escena, kit, jugadores, colisiones, audio, hud } = ctx;
     kit.vestir({ teja: '#26354c', nieve: '#eef4fb', madera: ['#5a3a30', '#6d463e', '#735044', '#a8733f'], ladrillo: '#9aa3b8' });
     kit.noche(escena, { arriba: '#101d49', abajo: '#6d6bb0', niebla: '#565a92', cerca: 42, lejos: 140, estrellas: 220, luna: false, nubes: 0.6, luz: '#ffe3c2', fuerza: 1.7, ambiente: '#a9b2f5', piso: '#5b4560', relleno: 1.35 });
@@ -79,15 +81,18 @@ export default {
       if (porAtrapado) { j.modo = 'saltar'; j.empujar((j.i % 2 ? 1 : -1) * 2.4, 5.2, 1.2, 0.28); hud.aviso(`${j.nombre}: ¡te pilló!`, 1); audio.efecto('error'); }
     }
     return {
+      prueba: { ver() { return { canta: fase === 'canta', mira: fase === 'mira' }; } },
       pensar(j, dt, t) {
+        guia(ctx, fase === 'canta' ? 'Avanza cuando canta' : 'Suelta todo', j);
         const e = estado[j.i], m = j.mando; e.aviso -= dt; e.cooldown -= dt;
         const puede = fase === 'canta' && e.atrapado <= 0;
         if (puede) {
           const nervio = Math.sin(t * 1.7 + j.i * 3) > 0.77;
-          m.y = nervio ? 0.24 : 0.82;
+          const nivel = Math.max(0, Math.min(2, ctx.nivel ?? 0)), fuerza = j.i === 0 ? [1.2, 1.1, 1][nivel] : [0.86, 0.95, 1][nivel]; m.y = (nervio ? 0.24 : 0.82) * fuerza;
           if (random() < dt * 0.16) m.a = true;
           if (random() < dt * 0.025 && e.cooldown <= 0) { m.b = true; e.cooldown = 3; }
         }
+        torpe(j, dt);
       },
       update(dt, t, jugando) {
         vida(t);
@@ -116,7 +121,7 @@ export default {
             }
             if (m.a) j.saltar();
           }
-          j.velocidad = e.atrapado > 0 ? 0 : 7.1;
+          const nivel = Math.max(0, Math.min(2, ctx.nivel ?? 0)), talento = j.i === 0 ? [1, 1, 1][nivel] : [0.84, 1, 1][nivel]; j.velocidad = e.atrapado > 0 ? 0 : 7.1 * talento;
           j.mover(dt, colisiones);
           if (jugando && fase === 'mira' && e.atrapado <= 0) {
             // El margen inicial perdona el movimiento residual del giro.
@@ -125,9 +130,10 @@ export default {
           }
           const avance = Math.max(0, Math.min(1, (inicioZ - j.pos.z) / largo));
           const cuartos = Math.floor(avance * 4 + 1e-5);
-          if (jugando && cuartos > e.max) { j.sumar(cuartos - e.max); e.max = cuartos; ctx.flotante('+1', j.pos, j.color); }
+          if (jugando && cuartos > e.max) { const sube = cuartos - e.max, max = Math.max(...jugadores.map((k) => k.puntos)), min = Math.min(...jugadores.map((k) => k.puntos)), nivel = Math.max(0, Math.min(2, ctx.nivel ?? 0)); j.sumar(sube + (j.puntos < max ? 1 : 0) + (j.puntos <= min ? [4, 2, 1][nivel] : 0)); e.max = cuartos; ctx.flotante('+1', j.pos, j.color); }
           if (jugando && j.pos.z <= metaZ + 0.8) {
-            j.sumar(5); ctx.flotante('+5 ¡pastel!', j.pos, '#ffb6c8'); audio.efecto('regalo');
+            const min = Math.min(...jugadores.map((k) => k.puntos)), rezago = j.puntos <= min ? [4, 1, 0][Math.max(0, Math.min(2, ctx.nivel ?? 0))] : 0, premio = 5 + rezago;
+            j.sumar(premio); ctx.flotante(`+${premio} pastel`, j.pos, '#ffb6c8'); audio.efecto('regalo');
             reiniciar(j, e); hud.aviso(`${j.nombre}: ¡pastel de fresas!`, 1);
           }
         }
