@@ -30,7 +30,8 @@ export function conectar(codigo, modo, { alCambiar, alEmpezar, alReincorporar, a
     // Lo que el torneo ve como controles: el estado lo pone la red en cada paso
     dispositivos: { lista: puestos, leer() {}, cerrar() {} },
     empezar() { mandar({ t: 'empezar' }); },
-    elegir(modo, nivel, pais) { if (red.yo === red.jefe) mandar({ t: 'elegir', modo, nivel, pais }); },
+    // Solo lo que cambió: con demora, lo que muestra esta pantalla puede ser viejo y pisaría la elección anterior
+    elegir(cambio) { if (red.yo === red.jefe) mandar({ t: 'elegir', ...cambio }); },
     terminar() { mandar({ t: 'fin', n }); n = 0; corriendo = false; cola = []; buscando = null; partida = fuera = entrada = false; },
     cortar() { corriendo = false; },
     // Avisa que la escena cargó y espera a los demás

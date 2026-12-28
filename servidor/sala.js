@@ -109,7 +109,11 @@ export class Sala extends DurableObject {
     if (!m) return; // "null" es JSON válido
     const jefe = this.jefe === p.i;
     if (m.t === 'e') { p.x = eje(m.x); p.y = eje(m.y); p.sost = m.s & 3; p.toque |= m.p & 3; }
-    else if (m.t === 'elegir' && jefe && this.fase === 'sala' && ['corto', 'completo', 'pais'].includes(m.modo) && Number.isInteger(m.nivel) && m.nivel >= 0 && m.nivel <= 2 && PAISES.includes(m.pais)) { this.modo = m.modo; this.nivel = m.nivel; this.pais = m.pais; this.avisar(); }
+    else if (m.t === 'elegir' && jefe && this.fase === 'sala') {
+      // Puede venir solo lo que cambió
+      const { modo = this.modo, nivel = this.nivel, pais = this.pais } = m;
+      if (['corto', 'completo', 'pais'].includes(modo) && [0, 1, 2].includes(nivel) && PAISES.includes(pais)) { Object.assign(this, { modo, nivel, pais }); this.avisar(); }
+    }
     else if (m.t === 'empezar' && jefe && this.fase === 'sala') this.empezar();
     else if (m.t === 'listo' && this.fase === 'juego') {
       p.listo = Math.max(p.listo, m.n | 0);

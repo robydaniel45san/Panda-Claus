@@ -88,11 +88,13 @@ await Promise.all([
 if (process.env.URL_SALAS) await (async () => {
   const paginas = [];
   try {
-    const abre = async (u, op) => { const ctx = await nav.newContext({ viewport: { width: 1000, height: 700 }, ...op }), p = await ctx.newPage(); p.errores = []; p.on('pageerror', (e) => p.errores.push(e.message)); await p.goto(u); await p.waitForTimeout(900); paginas.push(p); return p; };
+    // Con el servidor en la misma computadora no hay demora: se agrega la de internet para que aparezcan los cruces de mensajes
+    const demorar = (p) => p.routeWebSocket(/\/sala\//, (ws) => { const s = ws.connectToServer(); s.onMessage((m) => { setTimeout(() => ws.send(m), 250); }); ws.onMessage((m) => { s.send(m); }); });
+    const abre = async (u, op) => { const ctx = await nav.newContext({ viewport: { width: 1000, height: 700 }, ...op }), p = await ctx.newPage(); p.errores = []; p.on('pageerror', (e) => p.errores.push(e.message)); await demorar(p); await p.goto(u); await p.waitForTimeout(900); paginas.push(p); return p; };
     const a = await abre(process.env.URL_SALAS); await a.click('#en-linea'); await a.waitForSelector('#multi .sala button', { timeout: 15000 }); await a.waitForTimeout(900);
     await a.locator('#multi button', { hasText: /crear/i }).first().click(); await a.waitForSelector('.codigo strong', { timeout: 10000 }); const codigo = (await a.locator('.codigo strong').textContent()).trim();
     const b = await abre(process.env.URL_SALAS, { viewport: { width: 375, height: 760 }, hasTouch: true, isMobile: true }); await b.locator('#en-linea').tap(); await b.waitForSelector('#multi .sala input', { timeout: 15000 }); await b.waitForTimeout(900); await b.fill('#multi input', codigo); await b.locator('.entrar button').tap(); await b.waitForSelector('.codigo strong', { timeout: 10000 });
-    await a.locator('#multi button', { hasText: 'Elegir país' }).click(); await a.locator('#multi button', { hasText: 'Australia' }).first().click(); await a.locator('#multi button', { hasText: 'Expertos' }).click(); await b.waitForTimeout(700);
+    await a.locator('#multi button', { hasText: 'Elegir país' }).click(); await a.locator('#multi button', { hasText: 'Australia' }).first().click(); await a.locator('#multi button', { hasText: 'Expertos' }).click(); await b.waitForTimeout(1500);
     const visto = await b.evaluate(() => [...document.querySelectorAll('.sala [aria-pressed="true"]')].map((x) => [x.dataset.k, x.disabled])); exigir(JSON.stringify(visto) === '[["pais",true],["australia",true],["nivel2",true]]', `el invitado ve ${JSON.stringify(visto)}`);
     if (FOTOS) { await a.screenshot({ path: `${FOTOS}/9-red-jefe.png` }); await b.screenshot({ path: `${FOTOS}/9-red-invitado.png` }); }
     await a.locator('#multi button', { hasText: 'Jugar Australia' }).click();

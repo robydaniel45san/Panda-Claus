@@ -225,8 +225,8 @@ export function crearTorneo({ abrir, salir }) {
         antes = [...red.ocupados];
         const jefe = red.yo === red.jefe;
         // La sala recién creada toma lo último que eligió el anfitrión. En partida rápida siempre es viaje corto con rivales tranquilos
-        if (jefe && !red.publica && !propuesto) { propuesto = true; if (['modo', 'nivel', 'pais'].some((k) => red[k] !== plan[k])) red.elegir(plan.modo, plan.nivel, plan.pais); }
-        if (!red.publica) decisiones(caja, red, jefe, (c) => { Object.assign(plan, { modo: red.modo, nivel: red.nivel, pais: red.pais }, c); guardarEn({ ...leerGuardado(), ...plan }); red.elegir(plan.modo, plan.nivel, plan.pais); });
+        if (jefe && !red.publica && !propuesto) { propuesto = true; if (['modo', 'nivel', 'pais'].some((k) => red[k] !== plan[k])) red.elegir({ modo: plan.modo, nivel: plan.nivel, pais: plan.pais }); }
+        if (!red.publica) decisiones(caja, red, jefe, (c) => { Object.assign(plan, c); guardarEn({ ...leerGuardado(), ...plan }); red.elegir(c); });
         const botones = nodo('div', 'fila pie-sala', caja);
         if (jefe) { const b = nodo('button', '', botones, red.publica ? (cuantos > 1 ? `Empezar con ${cuantos}` : 'Empezar contra bots') : rotulo(red)); b.dataset.k = 'empezar'; b.addEventListener('click', () => { b.disabled = true; red.empezar(); }); if (!caja.contains(document.activeElement)) b.focus({ preventScroll: true }); }
         const inv = nodo('button', 'segundo', botones, 'Invitar'); inv.addEventListener('click', async () => {
