@@ -17,6 +17,7 @@ import { crearTactil } from './core/tactil.js';
 import { crearCalidad } from './core/calidad.js';
 import { crearMenus, listaMetas, estrellasTotales, CAPITULOS } from './core/menus.js';
 import { avance, opciones, guardar, anotar, DIFICULTADES } from './core/avance.js';
+import crearRelevo from './core/relevo.js';
 
 // Los niveles se cargan por número de archivo: 1-oficina.js, 2-azotea.js...
 const modulos = import.meta.glob('./niveles/*.js');
@@ -69,7 +70,7 @@ function liberar() {
   escena = null;
 }
 
-// Historia: un capítulo tras otro. Al pasar el último se vuelve a la portada.
+// Historia: un capítulo tras otro. Al pasar el último se abre el relevo.
 // modo: '' entra al capítulo, 'punto' reintenta desde el último punto guardado, 'cero' lo empieza de nuevo
 async function cargar(i, modo = '') {
   if (cambiando) return;
@@ -116,7 +117,19 @@ function terminar(i, def, r = {}) {
   }
   if (!def.metas) { cargar(i + 1); return; }
   input.bloqueado = true; hud.guia(null); hud.interaccion(null);
-  menus.resultado({ n: i, titulo: def.titulo, metas: def.metas, logradas, nuevas, tiempo, datos: r.datos, seguir: () => cargar(i + 1), repetir: () => cargar(i, 'cero') });
+  const final = i === NIVELES.length - 1;
+  const relevo = () => iniciarRelevo();
+  menus.resultado({ n: i, titulo: def.titulo, metas: def.metas, logradas, nuevas, tiempo, datos: r.datos, seguir: () => final && !avance.relevoVisto ? relevo() : cargar(i + 1), repetir: () => cargar(i, 'cero'), ...(final ? { relevo } : {}) });
+}
+
+async function iniciarRelevo() {
+  avance.relevoVisto = true; guardar();
+  let ocultar = () => {};
+  await abrir({ titulo: 'El relevo', crear: (ctx) => crearRelevo(ctx) }, {
+    etiqueta: '25 de diciembre', breve: true,
+    seguir: () => { ocultar?.(); menus.finRelevo({ jugar: () => { indice = EN_MULTI; torneo.empezar(); }, portada: volverAPortada }); }
+  });
+  ocultar = menus.saltarRelevo(() => nivel?.saltar?.());
 }
 // Sigue la partida guardada, incluso a mitad de un capítulo
 function continuar() {

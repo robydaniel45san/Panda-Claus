@@ -23,13 +23,14 @@ export const avance = {
   abiertos: Math.max(1, Math.min(5, Math.floor(+dato.abiertos) || 1)), // capítulos que ya se pueden elegir
   marcas: objeto(dato.marcas), // por id de capítulo: { metas: [bool], tiempo, regalos }
   partida: dato.partida && Number.isInteger(dato.partida.i) && dato.partida.i >= 0 && dato.partida.i < 5 ? dato.partida : null, // { i, estado, punto }
-  terminado: dato.terminado === true
+  terminado: dato.terminado === true,
+  relevoVisto: dato.relevoVisto === true
 };
 
 export function guardar() {
   try { localStorage.setItem(CLAVE, JSON.stringify({ opciones, ...avance })); } catch { /* sin espacio o sin permiso */ }
 }
-export function borrarAvance() { Object.assign(avance, { abiertos: 1, marcas: {}, partida: null, terminado: false }); guardar(); }
+export function borrarAvance() { Object.assign(avance, { abiertos: 1, marcas: {}, partida: null, terminado: false, relevoVisto: false }); guardar(); }
 
 // Anota un capítulo terminado. Las metas se van sumando entre intentos. Devuelve cuáles son nuevas.
 export function anotar(id, { metas = [], tiempo = 0, regalos } = {}) {

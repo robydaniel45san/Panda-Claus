@@ -48,7 +48,7 @@ def lineas():
     def poner(quien, texto):
         if quien in REPARTO: hallado.setdefault((quien, limpiar(texto)), None)
         else: faltan.append(f'{quien}: sin voz asignada')
-    for f in sorted((RAIZ / 'src/niveles').glob('*.js')):
+    for f in [*sorted((RAIZ / 'src/niveles').glob('*.js')), RAIZ / 'src/core/relevo.js']:
         s = f.read_text(encoding='utf-8')
         for m in re.finditer(r"quien: '([^']+)',(?:\s*voz: (.*?), )?\s*texto: (.*?)\s*\}(?=[,\s\]])", s):
             resto = m[2] or m[3]  # `voz` dice en palabras fijas lo que `texto` arma con números

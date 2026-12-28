@@ -4,6 +4,7 @@ import { avance, opciones, guardar, borrarAvance, DIFICULTADES, estrellasDe, enM
 
 const nodo = (tipo, clase, padre, texto) => { const e = document.createElement(tipo); if (clase) e.className = clase; if (texto != null) e.textContent = texto; padre?.append(e); return e; };
 const PICO = 'M6 .6 7.7 4.2 11.6 4.7 8.8 7.4 9.5 11.3 6 9.4 2.5 11.3 3.2 7.4 .4 4.7 4.3 4.2Z';
+export function accionesUnicas(...acciones) { let ya = false; return acciones.map((f) => (...a) => { if (ya) return; ya = true; return f(...a); }); }
 const estrella = (padre, llena) => { const s = nodo('span', llena ? 'estrella llena' : 'estrella', padre); s.innerHTML = `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="${PICO}"/></svg>`; return s; };
 export const CAPITULOS = [
   { id: 'oficina', titulo: 'La guardia', hora: '21:00', lugar: 'La oficina' }, { id: 'azotea', titulo: 'El de rojo', hora: '21:40', lugar: 'Las azoteas' },
@@ -23,7 +24,7 @@ export function listaMetas(padre, metas, ganadas = [], nuevas = []) {
 export function crearMenus({ audio, input, alCambiar }) {
   const capa = (id, titulo) => { const c = nodo('div', 'pantalla oculto capa', document.body); c.id = id; c.setAttribute('role', 'dialog'); c.setAttribute('aria-modal', 'true'); c.setAttribute('aria-label', titulo); return nodo('section', 'hoja', c); };
   const hojaCap = capa('capitulos', 'Elegir capítulo'), hojaOpc = capa('opciones', 'Opciones'), hojaRes = capa('resultado', 'Capítulo terminado');
-  let volverA = null;
+  let volverA = null, saltarRelevoActivo = null;
   const mostrar = (h, foco) => { h.parentNode.classList.remove('oculto'); h.parentNode.scrollTop = 0; (foco ?? h.querySelector('button, input')).focus({ preventScroll: true }); };
   const cerrar = (h) => { h.parentNode.classList.add('oculto'); input.limpiar(); const f = volverA; volverA = null; if (f?.isConnected && f.offsetParent) f.focus(); };
 
@@ -79,20 +80,36 @@ export function crearMenus({ audio, input, alCambiar }) {
   }
 
   // ---------- Resultado del capítulo ----------
-  function resultado({ n, titulo, metas, logradas, nuevas, tiempo, datos = [], seguir, repetir }) {
+  function resultado({ n, titulo, metas, logradas, nuevas, tiempo, datos = [], seguir, repetir, relevo }) {
     hojaRes.replaceChildren(); const antes = avance.marcas[CAPITULOS[n].id]?.metas ?? [];
     const cab = nodo('header', 'cabecera', hojaRes), x = nodo('div', '', cab); nodo('p', 'antes', x, `Capítulo ${n + 1} terminado`); nodo('h2', '', x, titulo);
     listaMetas(hojaRes, metas, metas.map((_, i) => logradas[i] || antes[i]), nuevas);
     const d = nodo('dl', 'datos', hojaRes); for (const [k, v] of [['Tiempo', enMinutos(tiempo)], ...datos]) { const c = nodo('div', '', d); nodo('dt', '', c, k); nodo('dd', '', c, v); }
     const pie = nodo('div', 'botones pie-hoja', hojaRes), s = nodo('button', '', pie, 'Siguiente capítulo'), r = nodo('button', 'segundo', pie, 'Repetir');
-    let ya = false; const una = (f) => () => { if (ya) return; ya = true; input.limpiar(); f(); };
-    s.addEventListener('click', una(seguir)); r.addEventListener('click', una(repetir));
+    const [alSeguir, alRepetir, alVer] = accionesUnicas(...[seguir, repetir, relevo].map((f) => () => { input.limpiar(); f?.(); }));
+    s.addEventListener('click', alSeguir); r.addEventListener('click', alRepetir);
+    if (relevo) { const b = nodo('button', 'segundo', pie, 'Ver el relevo'); b.addEventListener('click', alVer); }
     mostrar(hojaRes, s);
     nuevas.forEach((m, i) => { if (m) setTimeout(() => audio.efecto('estrella'), 350 + i * 300); });
   }
 
+  function saltarRelevo(saltar) {
+    const b = nodo('button', 'relevo-saltar', document.body, 'Saltar escena'); b.type = 'button'; b.tabIndex = -1; b.setAttribute('aria-label', 'Saltar escena');
+    b.addEventListener('mousedown', (e) => e.preventDefault());
+    const cerrar = () => { if (saltarRelevoActivo === actuar) saltarRelevoActivo = null; b.remove(); };
+    const actuar = () => { if (document.activeElement === b) b.blur(); cerrar(); saltar(); };
+    b.addEventListener('click', actuar); saltarRelevoActivo = actuar;
+    return cerrar;
+  }
+  function finRelevo({ jugar, portada }) {
+    const c = nodo('section', 'relevo-fin', document.body); c.id = 'relevo-fin'; c.setAttribute('role', 'dialog'); c.setAttribute('aria-label', 'El relevo');
+    nodo('h2', '', c, 'El gorro busca relevo'); const pie = nodo('div', 'botones', c), a = nodo('button', '', pie, 'Jugar la Vuelta al Mundo'), b = nodo('button', 'segundo', pie, 'Volver a la portada');
+    const [alJugar, aPortada] = accionesUnicas(jugar, portada).map((f) => () => { a.disabled = b.disabled = true; c.remove(); f(); });
+    a.addEventListener('click', alJugar); b.addEventListener('click', aPortada); a.focus();
+  }
+
   // ---------- Flechas y mando ----------
-  const CAPAS = ['#ayuda', '#opciones', '#resultado', '#capitulos', '#fallo', '#pausa', '#portada'];
+  const CAPAS = ['#ayuda', '#opciones', '#resultado', '#capitulos', '#relevo-fin', '#fallo', '#pausa', '#portada'];
   const capaActiva = () => { const l = document.querySelector('#libro:not(.fuera)'); if (l) return l; for (const s of CAPAS) { const c = document.querySelector(s); if (c && !c.classList.contains('oculto')) return c; } return null; };
   const enfocables = (c) => [...c.querySelectorAll('button:not(:disabled), input, a[href]')].filter((e) => e.offsetParent && e.tabIndex >= 0);
   // Salta al control más cercano en la dirección pedida
@@ -127,6 +144,7 @@ export function crearMenus({ audio, input, alCambiar }) {
     const p = navigator.getGamepads?.().find(Boolean); if (!p) return;
     const b = p.buttons.map((x) => x.pressed), nuevo = (i) => b[i] && !previos[i], c = capaActiva();
     if (nuevo(9)) alPausar();
+    else if (saltarRelevoActivo && nuevo(1)) { const saltar = saltarRelevoActivo; saltar(); }
     else if (c) {
       const dx = b[14] || p.axes[0] < -0.6 ? -1 : b[15] || p.axes[0] > 0.6 ? 1 : 0, dy = b[12] || p.axes[1] < -0.6 ? -1 : b[13] || p.axes[1] > 0.6 ? 1 : 0;
       repite -= dt; if (!dx && !dy) repite = 0; else if (repite <= 0) { repite = 0.22; mover(dy ? 0 : dx, dy); }
@@ -135,5 +153,5 @@ export function crearMenus({ audio, input, alCambiar }) {
     }
     previos = b;
   }
-  return { capitulos, opciones: verOpciones, resultado, leerMando, get abierto() { return !!capaActiva(); } };
+  return { capitulos, opciones: verOpciones, resultado, saltarRelevo, finRelevo, leerMando, get abierto() { return !!capaActiva(); } };
 }
