@@ -2,7 +2,7 @@
 
 Un panda programador está solo en la oficina el 24 de diciembre. Santa se estrella en la azotea, y ahora Panda tiene que repartir los regalos del mundo y aun así llegar a las doce a cenar con su familia.
 
-**Jugar ahora: https://panda-claus.chatbotpay.workers.dev**
+**Jugar ahora: https://pandaclaus.corporacionpandasdev.tech**
 
 Creado por **Corporación Pandas Dev**, Santa Cruz de la Sierra, Bolivia · [www.corporacionpandasdev.tech](https://www.corporacionpandasdev.tech)
 
