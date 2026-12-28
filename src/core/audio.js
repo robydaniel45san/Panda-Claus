@@ -17,12 +17,8 @@ const TEMAS = {
   cena: { m: NOCHE, corchea: 0.27, onda: 'sine', bajo: 0.5 }
 };
 
-// Fondo de cada lugar: viento o zumbido, y de vez en cuando grillos o brasas.
-// Va unos 25 a 30 dB por debajo de las voces: más fuerte se oye como un ventilador
-const LUGARES = {
-  oficina: { corte: 210, vol: 0.016, vaiven: 20 }, azotea: { corte: 420, vol: 0.025, vaiven: 240, suelto: 'grillo' },
-  vuelo: { corte: 760, vol: 0.032, vaiven: 420 }, camino: { corte: 330, vol: 0.022, vaiven: 150, suelto: 'grillo' }, cena: { corte: 240, vol: 0.016, vaiven: 40, suelto: 'brasa' }
-};
+// Sonidos sueltos de cada lugar. Sin viento ni zumbido continuo: molestaba
+const LUGARES = { azotea: 'grillo', camino: 'grillo', cena: 'brasa' };
 const VOCES = `${import.meta.env?.BASE_URL ?? '/'}voz/`; // las genera tools/voces.py
 
 // Nombre del archivo de cada línea. Es la misma cuenta que hace tools/voces.py
@@ -35,14 +31,14 @@ export function claveVoz(quien, texto) {
 const azar = Math.random; // propio: en línea Math.random va sembrado y el sonido no debe gastarlo
 
 export function crearAudio(volumen = { musica: 0.7, efectos: 0.8, voz: 0.9 }) {
-  let ac = null, maestro, musicaG, efectosG, vozG, oido, muestras, fondo = null, bajo = false, tema = null, pasos = [], i = 0, cuando = 0, silencio = false;
+  let ac = null, maestro, musicaG, efectosG, vozG, oido, muestras, bajo = false, tema = null, pasos = [], i = 0, cuando = 0, silencio = false;
   function arrancar() {
     if (ac) { ac.resume(); return; }
     ac = new AudioContext();
     maestro = ac.createGain(); maestro.gain.value = silencio ? 0 : 0.5; maestro.connect(ac.destination);
     musicaG = ac.createGain(); musicaG.connect(maestro); efectosG = ac.createGain(); efectosG.connect(maestro);
     vozG = ac.createGain(); oido = ac.createAnalyser(); oido.fftSize = 512; muestras = new Float32Array(512); vozG.connect(oido).connect(maestro);
-    mezclar(0); ambiente(tema);
+    mezclar(0);
     cuando = ac.currentTime + 0.1;
   }
   // Los volúmenes de fábrica (0.7 y 0.8) suenan como siempre; en pausa la música baja
@@ -100,18 +96,6 @@ export function crearAudio(volumen = { musica: 0.7, efectos: 0.8, voz: 0.9 }) {
   }
 
   // ---------- Ambiente ----------
-  function ambiente(n) {
-    if (!ac) return; const t = ac.currentTime;
-    if (fondo) { const { g, partes } = fondo; g.gain.setTargetAtTime(0, t, 0.5); for (const p of partes) p.stop(t + 3); fondo = null; }
-    const l = LUGARES[n]; if (!l) return;
-    const largo = ac.sampleRate * 5, b = ac.createBuffer(1, largo, ac.sampleRate), d = b.getChannelData(0); let x = 0;
-    for (let k = 0; k < largo; k++) { x = x * 0.985 + (azar() * 2 - 1) * 0.12; d[k] = x; }
-    for (let k = 0, m = 4000; k < m; k++) d[largo - m + k] = d[largo - m + k] * (1 - k / m) + d[0] * (k / m); // une el final con el comienzo
-    const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), o = ac.createOscillator(), og = ac.createGain();
-    s.buffer = b; s.loop = true; f.type = 'lowpass'; f.frequency.value = l.corte; o.frequency.value = 0.13; og.gain.value = l.vaiven;
-    o.connect(og).connect(f.frequency); g.gain.value = 0; g.gain.setTargetAtTime(l.vol, t, 1.2);
-    s.connect(f).connect(g).connect(efectosG); s.start(); o.start(); fondo = { g, partes: [s, o], suelto: l.suelto };
-  }
   const SUELTOS = {
     grillo(t) { const f = 4100 + azar() * 500, v = 0.006 + azar() * 0.009; for (let k = 0; k < 3; k++) tono(f, t + k * 0.055, 0.04, { onda: 'sine', vol: v }); },
     brasa(t) { ruido(t, 0.02 + azar() * 0.03, 0.05 + azar() * 0.08, 2600); }
@@ -137,7 +121,7 @@ export function crearAudio(volumen = { musica: 0.7, efectos: 0.8, voz: 0.9 }) {
   // Programa la música un poco por adelantado
   setInterval(() => {
     if (!ac || !tema || ac.state !== 'running') return;
-    if (fondo?.suelto && !bajo && azar() < 0.16) SUELTOS[fondo.suelto](ac.currentTime + azar() * 0.08);
+    if (LUGARES[tema] && !bajo && azar() < 0.16) SUELTOS[LUGARES[tema]](ac.currentTime + azar() * 0.08);
     if (cuando < ac.currentTime) cuando = ac.currentTime + 0.05;
     while (cuando < ac.currentTime + 0.4) {
       const c = TEMAS[tema], [n, d] = pasos[i % pasos.length], dur = d * c.corchea;
@@ -161,7 +145,7 @@ export function crearAudio(volumen = { musica: 0.7, efectos: 0.8, voz: 0.9 }) {
     // Qué tan fuerte suena la voz ahora, de 0 a 1: mueve el retrato
     nivelVoz() { if (!voz?.s) return 0; oido.getFloatTimeDomainData(muestras); let s = 0; for (const m of muestras) s += m * m; return Math.min(1, Math.sqrt(s / muestras.length) * 5); },
     efecto(n) { if (ac && EF[n]) EF[n](ac.currentTime + 0.005); },
-    musica(n) { if (n === tema) return; tema = n; i = 0; if (n) pasos = TEMAS[n].m.split(' ').map((x) => { const [a, b] = x.split(':'); return [a, +b]; }); if (ac) cuando = ac.currentTime + 0.25; ambiente(n); },
+    musica(n) { if (n === tema) return; tema = n; i = 0; if (n) pasos = TEMAS[n].m.split(' ').map((x) => { const [a, b] = x.split(':'); return [a, +b]; }); if (ac) cuando = ac.currentTime + 0.25; },
     alternarSilencio() { silencio = !silencio; if (ac) maestro.gain.value = silencio ? 0 : 0.5; return silencio; }
   };
 }
