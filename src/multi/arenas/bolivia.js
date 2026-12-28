@@ -22,13 +22,13 @@ export default {
         const m = o.material;
         if (m.map || m.emissiveMap || m.emissive?.r || m.emissive?.g || m.emissive?.b) return;
         const rugosidad = rugosidadUnica ? 0.85 : m.roughness, clave = `${rugosidad}|${o.castShadow}`;
-        if (!lotes.has(clave)) lotes.set(clave, { rugosidad, sombra: o.castShadow, posicion: [], normal: [], color: [] });
+        if (!lotes.has(clave)) lotes.set(clave, { rugosidad, sombra: o.castShadow, posicion: [], normal: [], color: [], clase: [] });
         const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(inversa.clone().multiply(o.matrixWorld));
-        const l = lotes.get(clave), color = m.color, vertexColor = g.attributes.color;
+        const l = lotes.get(clave), color = m.color, vertexColor = g.attributes.color, clases = g.attributes.clase, clase = kit.claseDe(m);
         for (let i = 0; i < g.attributes.position.count; i++) {
           l.posicion.push(g.attributes.position.getX(i), g.attributes.position.getY(i), g.attributes.position.getZ(i));
           l.normal.push(g.attributes.normal.getX(i), g.attributes.normal.getY(i), g.attributes.normal.getZ(i));
-          l.color.push(color.r * (vertexColor?.getX(i) ?? 1), color.g * (vertexColor?.getY(i) ?? 1), color.b * (vertexColor?.getZ(i) ?? 1));
+          l.color.push(color.r * (vertexColor?.getX(i) ?? 1), color.g * (vertexColor?.getY(i) ?? 1), color.b * (vertexColor?.getZ(i) ?? 1)); l.clase.push(clases?.getX(i) ?? clase);
         }
         quitar.push(o); g.dispose();
       });
@@ -37,8 +37,8 @@ export default {
         const g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.Float32BufferAttribute(l.posicion, 3));
         g.setAttribute('normal', new THREE.Float32BufferAttribute(l.normal, 3));
-        g.setAttribute('color', new THREE.Float32BufferAttribute(l.color, 3));
-        const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: l.rugosidad }));
+        g.setAttribute('color', new THREE.Float32BufferAttribute(l.color, 3)); g.setAttribute('clase', new THREE.Uint8BufferAttribute(l.clase, 1)); // conserva baldosa, ladrillo, teja...
+        const m = new THREE.Mesh(g, kit.colores({ roughness: l.rugosidad }));
         m.castShadow = l.sombra; m.receiveShadow = true; grupo.add(m);
       }
       return grupo;
