@@ -43,11 +43,21 @@ button.peligro, button.peligro:hover { color: #fff; background: #b3202b; }
 .datos { display: flex; flex-wrap: wrap; gap: 10px 36px; margin: 22px 0 0; padding-top: 16px; border-top: 1px solid var(--linea); }
 .datos dt { font-size: 15px; color: var(--tenue); } .datos dd { margin: 0; font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
+.relevo-saltar { position: fixed; z-index: 8; top: max(12px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); padding: 6px 10px; border-radius: 12px; color: #fff; font-size: 13px; font-weight: 600; background: rgb(16 20 27 / .28); text-shadow: 0 1px 4px #10141b; opacity: .72; touch-action: manipulation; }
+.relevo-saltar:hover, .relevo-saltar:active { color: #fff; background: rgb(16 20 27 / .5); opacity: 1; }
+.relevo-saltar:focus { outline: none; }
+.relevo-fin { position: fixed; z-index: 8; inset: auto 0 max(16px, env(safe-area-inset-bottom)); display: grid; justify-items: center; gap: 8px; padding: 14px 16px; pointer-events: none; }
+.relevo-fin h2 { margin: 0; color: #fff; font-size: clamp(18px, 3vw, 25px); line-height: 1.15; text-align: center; text-shadow: 0 2px 7px #10141b, 0 0 16px #10141b; }
+.relevo-fin .botones { pointer-events: auto; }
+.relevo-fin .botones button { box-shadow: 0 3px 14px rgb(0 0 0 / .25); }
+
 @media (max-width: 860px) {
   .lista-capitulos { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .capitulo-boton, .capitulo-boton:hover, .capitulo-boton:focus-visible { display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; align-items: center; gap: 0 12px; min-height: 0; padding: 9px 12px; background: var(--cielo); }
   .capitulo-boton .hora { grid-row: 1 / 3; font-size: 20px; } .capitulo-boton strong { font-size: 17px; } .capitulo-boton .lugar { grid-column: 2; font-size: 14px; } .fila-estrellas { grid-column: 3; grid-row: 1 / 3; margin: 0; }
   .ajuste, .ajuste:has(output) { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 10px 0; } .ajuste output { position: absolute; right: 0; } .ajuste { position: relative; } .grupo button { font-size: 15px; padding-inline: 4px; }
+  .relevo-fin .botones { flex-direction: column; width: min(420px, 100%); }
+  .relevo-fin .botones button { width: 100%; padding: 9px 16px; }
 }
 @media (max-height: 620px) { .cabecera { margin-bottom: 10px; } .capitulo-boton { min-height: 168px; } .ajuste { min-height: 0; padding: 4px 0; } .metas { margin-top: 10px; gap: 5px; } .datos { margin-top: 12px; padding-top: 10px; } }
 @media (prefers-reduced-motion: reduce) { .estrella.nueva { animation: none; } }
