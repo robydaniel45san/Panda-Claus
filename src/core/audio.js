@@ -17,10 +17,11 @@ const TEMAS = {
   cena: { m: NOCHE, corchea: 0.27, onda: 'sine', bajo: 0.5 }
 };
 
-// Fondo de cada lugar: viento o zumbido, y de vez en cuando grillos o brasas
+// Fondo de cada lugar: viento o zumbido, y de vez en cuando grillos o brasas.
+// Va unos 25 a 30 dB por debajo de las voces: más fuerte se oye como un ventilador
 const LUGARES = {
-  oficina: { corte: 210, vol: 0.5, vaiven: 20 }, azotea: { corte: 420, vol: 0.42, vaiven: 240, suelto: 'grillo' },
-  vuelo: { corte: 760, vol: 0.5, vaiven: 420 }, camino: { corte: 330, vol: 0.34, vaiven: 150, suelto: 'grillo' }, cena: { corte: 240, vol: 0.3, vaiven: 40, suelto: 'brasa' }
+  oficina: { corte: 210, vol: 0.016, vaiven: 20 }, azotea: { corte: 420, vol: 0.025, vaiven: 240, suelto: 'grillo' },
+  vuelo: { corte: 760, vol: 0.032, vaiven: 420 }, camino: { corte: 330, vol: 0.022, vaiven: 150, suelto: 'grillo' }, cena: { corte: 240, vol: 0.016, vaiven: 40, suelto: 'brasa' }
 };
 const VOCES = `${import.meta.env?.BASE_URL ?? '/'}voz/`; // las genera tools/voces.py
 
