@@ -29,52 +29,130 @@ function clasificar(jugadores, campo) {
 
 export function crearTorneo({ abrir, salir }) {
   const raiz = document.getElementById('multi');
+  // todas: los países cargados. arenas: la ruta de este viaje
+  const todas = new Map();
   let dispositivos = SIN_CONTROLES, puestos = [], chispas = [0, 0, 0, 0], arenas = [], parada = 0, red = null, carga = Promise.resolve(), corte = null;
+  let modoActual = 'corto', nivelActual = 0, viajeActivo = false, repetir = false;
+  // Viaje corto: dos países al azar y Bolivia al final
+  const rutaLocal = () => { const o = RUTA.slice(0, -1); for (let i = o.length - 1; i > 0; i--) { const k = (Math.random() * (i + 1)) | 0; [o[i], o[k]] = [o[k], o[i]]; } return [...o.slice(0, 2), RUTA.at(-1)]; };
 
   const limpiar = () => raiz.replaceChildren();
   // Fuera de #multi, para que ninguna escena lo borre al cargar
   function avisarCorte(texto) { corte ??= nodo('div', 'corte', document.body); corte.textContent = texto; corte.hidden = !texto; }
-  function terminarTodo() { limpiar(); if (corte) avisarCorte(''); dispositivos.cerrar(); dispositivos = SIN_CONTROLES; red?.cerrar(); red = null; }
+  function terminarTodo() { limpiar(); enViaje(false); if (corte) avisarCorte(''); dispositivos.cerrar(); dispositivos = SIN_CONTROLES; red?.cerrar(); red = null; }
   const nombreDe = (i) => `${PANDAS[i].nombre}${red && puestos[i]?.tu ? ' (tú)' : ''}`;
   const comoJugar = (d) => ({ titulo: d.titulo, meta: d.regla, teclas: [...(d.quieto ? [] : [['Moverte', 'W A S D', 'mover']]), [d.controles.a, 'Espacio', 'a'], ...(d.controles.b ? [[d.controles.b, 'E', 'b']] : [])], puntos: d.puntos });
+  // En una sola pantalla, salir a mitad de un viaje lleva a la sala; en línea deja la partida, como siempre
+  const botonSalir = document.querySelector('#pausa #salir');
+  function enViaje(si) { viajeActivo = si; if (botonSalir) botonSalir.textContent = si && !red ? 'Volver a la sala' : 'Volver a la portada'; }
+  botonSalir?.addEventListener('click', (e) => { if (!viajeActivo || red) return; e.stopImmediatePropagation(); document.getElementById('seguir').click(); aLaSala(); }, true);
   const ESPERA_REGLAS = 16; // segundos, solo en línea
   const algunoAprieta = (b = 'a') => dispositivos.lista.some((d) => d.estado?.[b]);
 
   // ---------- Sala ----------
   function escenario({ escena, camara, kit, audio }) {
     const { update: animar } = crearEscenaSala(kit, escena);
-    camara.position.set(0, 3, 9.4); camara.lookAt(0, -0.1, 0);
+    camara.position.set(0, 3, 11); camara.lookAt(0, -2.6, 0); // los pandas arriba, el panel abajo
     audio.musica('vuelo'); limpiar();
     return { js: PANDAS.map((_, i) => { const j = new Luchador(i, { humano: false, escena }); j.poner(-4.5 + i * 3, 0, 0, 0); return j; }), animar };
   }
+  const LLAVE = 'vuelta-mundo', MODOS = [['pais', 'Elegir país'], ['corto', 'Viaje corto'], ['completo', 'Viaje completo']], NIVELES = [[0, 'Tranquilos'], [1, 'Normales'], [2, 'Expertos']];
+  const leerGuardado = () => { try { const x = JSON.parse(localStorage.getItem(LLAVE)); return x && typeof x === 'object' && !Array.isArray(x) ? x : {}; } catch { return {}; } };
+  const guardarEn = (x) => { try { localStorage.setItem(LLAVE, JSON.stringify(x)); } catch { /* sin espacio o sin permiso */ } };
+  // Lo último que se eligió en este navegador. En línea manda lo que diga la sala
+  const plan = { modo: 'corto', nivel: 0, pais: 'mexico' };
+  function recordarPlan() { const x = leerGuardado(); if (MODOS.some(([m]) => m === x.modo)) plan.modo = x.modo; if ([0, 1, 2].includes(x.nivel)) plan.nivel = x.nivel; if (RUTA.includes(x.pais)) plan.pais = x.pais; }
+  const mejorMarca = (id, nivel) => { const m = leerGuardado().marcas?.[id]?.[nivel]; return Number.isFinite(m) ? m : null; };
+  function anotarMarca(id, puntos) {
+    if ((mejorMarca(id, nivelActual) ?? 0) >= puntos) return false;
+    const x = leerGuardado(); if (!x.marcas || typeof x.marcas !== 'object') x.marcas = {}; if (!Array.isArray(x.marcas[id])) x.marcas[id] = [null, null, null];
+    x.marcas[id][nivelActual] = puntos; guardarEn(x); return true;
+  }
+  const rotulo = ({ modo, pais }) => (modo === 'pais' ? `Jugar ${todas.get(pais).pais}` : `Empezar viaje de ${modo === 'corto' ? 3 : todas.size} países`);
+
+  // Vuelve a dibujar sin perder el foco: cada botón se reconoce por su data-k
+  function conFoco(caja, dibujar) { const k = caja.contains(document.activeElement) ? document.activeElement.dataset.k : null; dibujar(); if (k) caja.querySelector(`[data-k="${k}"]`)?.focus({ preventScroll: true }); }
+  // Las decisiones, iguales en una pantalla y en línea. Quien no es anfitrión las ve apagadas
+  function decisiones(caja, ver, puede, elegir) {
+    const boton = (padre, k, texto, elegido, cambio) => { const b = nodo('button', 'segundo', padre, texto); b.dataset.k = k; b.setAttribute('aria-pressed', String(elegido)); b.disabled = !puede; b.addEventListener('click', () => elegir(cambio)); return b; };
+    const grupo = (titulo) => { const d = nodo('div', 'decision', caja); nodo('strong', '', d, titulo); return nodo('div', 'opciones-sala', d); };
+    const g = grupo('Qué se juega'); for (const [m, texto] of MODOS) boton(g, m, texto, ver.modo === m, { modo: m });
+    if (ver.modo === 'pais') {
+      const l = nodo('div', 'paises-sala', caja), a = todas.get(ver.pais), marca = mejorMarca(ver.pais, ver.nivel);
+      for (const p of todas.values()) { const b = boton(l, p.id, null, p.id === ver.pais, { pais: p.id }); nodo('strong', '', b, p.pais); nodo('span', '', b, p.titulo); }
+      const d = nodo('p', 'detalle-pais', caja, a.regla); if (marca != null) nodo('b', '', d, ` Tu mejor marca: ${marca}.`);
+    }
+    const n = grupo('Rivales'); for (const [v, texto] of NIVELES) boton(n, `nivel${v}`, texto, ver.nivel === v, { nivel: v });
+  }
+
+  // Flechas y mando en la sala y en los resultados
+  const cajaActiva = () => (document.querySelector('.capa:not(.oculto)') ? null : raiz.querySelector('.sala, .resultado-pais'));
+  function moverFoco(dx, dy, caja) {
+    const lista = [...caja.querySelectorAll('button:not(:disabled), input')].filter((e) => e.offsetParent), de = document.activeElement;
+    if (!lista.includes(de)) { lista[0]?.focus(); return; }
+    const a = de.getBoundingClientRect(); let mejor = null, menor = Infinity;
+    for (const e of lista) {
+      if (e === de) continue; const r = e.getBoundingClientRect(), x = r.left + r.width / 2 - a.left - a.width / 2, y = r.top + r.height / 2 - a.top - a.height / 2;
+      if (dx ? x * dx <= 4 || Math.abs(y) > a.height : y * dy <= 4) continue;
+      const d = dx ? Math.abs(x) : Math.abs(y) * 3 + Math.abs(x); if (d < menor) { menor = d; mejor = e; }
+    }
+    if (mejor) { mejor.focus({ preventScroll: true }); mejor.scrollIntoView({ block: 'nearest' }); }
+  }
+  addEventListener('keydown', (e) => {
+    // El juego se queda con la barra espaciadora para que no baje la página: aquí también aprieta botones
+    if (e.code === 'Space' && !e.repeat && e.target.tagName === 'BUTTON' && cajaActiva()?.contains(e.target)) { e.preventDefault(); e.target.click(); return; }
+    const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.code], caja = d && cajaActiva(); if (!caja || (e.target.tagName === 'INPUT' && d[0])) return;
+    e.preventDefault(); moverFoco(...d, caja);
+  });
+  let mandosAntes = [], repite = 0;
+  // alA(n): el mando n apretó A; si devuelve true, el botón enfocado no se aprieta
+  function leerMandos(dt, alA) {
+    const caja = cajaActiva(), ahora = [...(navigator.getGamepads?.() ?? [])].map((p) => p && { a: p.buttons[0]?.pressed, b: p.buttons[1]?.pressed, x: p.buttons[14]?.pressed ? -1 : p.buttons[15]?.pressed ? 1 : Math.abs(p.axes[0]) > 0.6 ? Math.sign(p.axes[0]) : 0, y: p.buttons[12]?.pressed ? -1 : p.buttons[13]?.pressed ? 1 : Math.abs(p.axes[1]) > 0.6 ? Math.sign(p.axes[1]) : 0 });
+    const antes = mandosAntes; mandosAntes = ahora; if (!caja) return;
+    const m = ahora.find((p) => p && (p.x || p.y)); repite -= dt; if (!m) repite = 0; else if (repite <= 0) { repite = 0.22; moverFoco(m.y ? 0 : m.x, m.y, caja); }
+    for (const [n, p] of ahora.entries()) {
+      if (p?.a && antes[n] && !antes[n].a && !alA?.(n)) { (caja.contains(document.activeElement) ? document.activeElement : caja.querySelector('button:not(:disabled)'))?.click(); return; }
+      if (p?.b && antes[n] && !antes[n].b) { caja.querySelector('[data-volver]')?.click(); return; }
+    }
+  }
+
   const sala = {
     id: 'sala', titulo: 'Vuelta al Mundo', ayuda: TORNEO,
     crear(ctx) {
       const { escena, kit, audio } = ctx, { js, animar } = escenario(ctx);
-      puestos = [];
-      const caja = nodo('div', 'sala', raiz);
+      const caja = nodo('div', 'sala', raiz); let usado = false; // ¿ya se tocó el teclado, el ratón o la pantalla en esta sala?
       nodo('h2', '', caja, 'Vuelta al Mundo');
-      nodo('p', '', caja, 'Aprieta tu botón para entrar. Los puestos libres los juegan bots.');
-      const fila = nodo('div', 'fila', caja);
-      const fichas = PANDAS.map((p) => { const f = nodo('div', 'puesto', fila); f.style.setProperty('--c', p.color); nodo('strong', '', f, p.nombre); nodo('span', '', f, 'Bot'); return f; });
-      nodo('p', 'nota', caja, 'Teclado 1: WASD y Espacio.  Teclado 2: flechas y Enter.  Mando: botón A.');
-      const b = nodo('button', '', caja, 'Empezar el viaje'); b.disabled = true;
-      let listo = false;
-      b.addEventListener('click', () => { if (!listo && puestos.length) { listo = true; limpiar(); chispas = [0, 0, 0, 0]; parada = 0; ctx.completar(); } });
+      const fila = nodo('div', 'fila puestos-sala', caja), cuerpoSala = nodo('div', '', caja), pie = nodo('div', 'fila pie-sala', caja);
+      const libre = () => dispositivos.lista.find((d) => !puestos.includes(d) && (d.id === 'teclado1' ? !matchMedia('(pointer: coarse)').matches : d.id.startsWith('mando') && navigator.getGamepads?.()[+d.id.slice(5)]));
+      const fichas = PANDAS.map((p, i) => {
+        const f = nodo('button', 'puesto', fila); f.dataset.k = `puesto${i}`; f.style.setProperty('--c', p.color); nodo('strong', '', f, p.nombre); nodo('span', '', f);
+        f.addEventListener('click', () => { if (!i) return; if (i < puestos.length) puestos.splice(i, 1); else { const d = libre(); if (!d) { ctx.hud.aviso('Conecta un mando para sumar a alguien más', 2); return; } sumar(d); } pintarPuestos(); });
+        return f;
+      });
+      function sumar(d) { const n = puestos.push(d) - 1; js[n].saltar(); js[n].vel.y = 7; audio.efecto('regalo'); kit.estallido(escena, [js[n].pos.x, 1.5, 0], js[n].color, 18, 4); }
+      function pintarPuestos() { fichas.forEach((f, i) => { const d = puestos[i]; f.classList.toggle('dentro', !!d); f.lastChild.textContent = d ? d.nombre : i === puestos.length ? 'Bot. Toca para sumar a alguien' : 'Bot'; f.disabled = i > puestos.length; }); }
+      const pintar = () => conFoco(cuerpoSala, () => { cuerpoSala.replaceChildren(); decisiones(cuerpoSala, plan, true, (c) => { Object.assign(plan, c); guardarEn({ ...leerGuardado(), ...plan }); pintar(); }); b.textContent = rotulo(plan); });
+      const b = nodo('button', '', pie), v = nodo('button', 'segundo', pie, 'Volver a la portada'); v.dataset.volver = '';
+      b.addEventListener('click', () => { audio.arrancar(); limpiar(); ctx.completar(); });
+      v.addEventListener('click', () => { terminarTodo(); salir(); });
+      for (const e of ['keydown', 'pointerdown']) caja.addEventListener(e, () => { usado = true; });
+      if (!puestos.length) puestos = [dispositivos.lista[0]];
+      pintarPuestos(); pintar(); b.focus({ preventScroll: true });
+      const piso = [kit.colision(0, -1, 0, 40, 1, 30)];
       return { update(dt, t) {
-        animar(dt, t);
-        dispositivos.leer();
-        for (const d of dispositivos.lista) {
-          if (!d.estado.a || puestos.includes(d) || puestos.length >= 4) continue;
-          const n = puestos.push(d) - 1;
-          fichas[n].classList.add('dentro'); fichas[n].lastChild.textContent = d.nombre; b.disabled = false;
-          js[n].saltar(); js[n].vel.y = 7; audio.efecto('regalo'); kit.estallido(escena, [js[n].pos.x, 1.5, 0], js[n].color, 18, 4);
-        }
-        const piso = [kit.colision(0, -1, 0, 40, 1, 30)];
+        animar(dt, t); dispositivos.leer();
+        leerMandos(dt, (n) => {
+          const d = dispositivos.lista.find((x) => x.id === `mando${n}`); if (puestos.includes(d) || puestos.length > 3) return false;
+          if (!usado && puestos.length === 1) puestos = []; // llegó con el mando: el primer puesto es suyo
+          usado = true; sumar(d); pintarPuestos(); return true;
+        });
         js.forEach((j, i) => { j.modo = i < puestos.length ? 'celebrar' : null; j.mover(dt, piso); });
       } };
     }
   };
+  const aLaSala = () => { enViaje(false); abrir(sala, { etiqueta: '1 a 4 jugadores', breve: true, seguir: () => salirDeViaje(plan.modo, plan.nivel, plan.modo === 'pais' ? [plan.pais] : plan.modo === 'corto' ? rutaLocal() : RUTA) }); };
+  function ponerRuta(modo, nivel, ids) { modoActual = modo; nivelActual = nivel; arenas = ids.map((id) => todas.get(id)); parada = 0; chispas = [0, 0, 0, 0]; }
+  function salirDeViaje(modo, nivel, ids) { ponerRuta(modo, nivel, ids); enViaje(true); modo === 'pais' ? jugar() : viajar(); }
 
   // ---------- Sala en línea ----------
   // codigo: la invitación con la que se abrió la página, si hay
@@ -83,7 +161,7 @@ export function crearTorneo({ abrir, salir }) {
     crear(ctx) {
       const { escena, kit, audio } = ctx, { js, animar } = escenario(ctx);
       const caja = nodo('div', 'sala sala-red', raiz);
-      let antes = [false, false, false, false], intentos = 0, nota = null, dicho = '';
+      let antes = [false, false, false, false], intentos = 0, nota = null, dicho = '', propuesto = false;
       const enlace = () => `${location.origin}${location.pathname}?sala=${red.codigo}`;
       function volver() { history.replaceState(null, '', location.pathname); terminarTodo(); salir(); }
       async function rapida(no = '') {
@@ -95,13 +173,14 @@ export function crearTorneo({ abrir, salir }) {
         caja.replaceChildren(); nodo('h2', '', caja, modo === 'crear' ? 'Creando la sala…' : modo === 'rapida' ? 'Buscando jugadores…' : `Entrando a la sala ${c}…`);
         const propia = conectar(c, modo, {
           alCambiar() { if (red !== propia) return; avisarCorte(red.fuera ? 'Conexión recuperada. Entras cuando empiece la siguiente parada.' : ''); if (caja.isConnected && !red.enPartida) pintar(); },
-          alEmpezar() { if (red !== propia) return; dispositivos = red.dispositivos; puestos = red.puestos.slice(); chispas = [0, 0, 0, 0]; parada = 0; limpiar(); viajar(); },
+          alEmpezar() { if (red !== propia) return; dispositivos = red.dispositivos; puestos = red.puestos.slice(); limpiar(); salirDeViaje(red.modo, red.nivel, red.ruta); },
           alReincorporar({ n, chispas: suyas }) {
             if (red !== propia) return; avisarCorte('');
             // La partida terminó mientras no estaba: de vuelta a la sala, cuando acabe de cargar lo que hubiera
-            if (!n || n > arenas.length * 2 + 1) { if (n) red.terminar(); carga.then(() => { if (red === propia) acabarViaje(); }); return; }
-            dispositivos = red.dispositivos; puestos = red.puestos.slice(); chispas = [...suyas]; parada = Math.min(arenas.length - 1, (n - 1) >> 1);
-            if (n > arenas.length * 2) premiar(); else if (n % 2) viajar(); else jugar();
+            const solo = red.modo === 'pais', escenas = solo ? 1 : red.ruta.length * 2 + 1;
+            if (!n || n > escenas) { if (n) red.terminar(); carga.then(() => { if (red === propia) acabarViaje(); }); return; }
+            ponerRuta(red.modo, red.nivel, red.ruta); enViaje(true); dispositivos = red.dispositivos; puestos = red.puestos.slice(); chispas = [...suyas]; if (!solo) parada = Math.min(arenas.length - 1, (n - 1) >> 1);
+            if (solo) jugar(); else if (n === escenas) premiar(); else if (n % 2) viajar(); else jugar();
           },
           alCaer(motivo) {
             if (motivo === 'Reconectando…') { if (red === propia) avisarCorte(motivo); return; }
@@ -123,29 +202,34 @@ export function crearTorneo({ abrir, salir }) {
         const e = nodo('button', 'segundo', f, 'Entrar');
         c.addEventListener('input', () => { c.value = c.value.toUpperCase().replace(/[^A-Z]/g, ''); });
         f.addEventListener('submit', (ev) => { ev.preventDefault(); if (c.value.length === 4) { audio.arrancar(); unir(c.value, ''); } else c.focus(); });
-        const v = nodo('button', 'segundo', caja, 'Volver a la portada'); v.addEventListener('click', volver); b.focus();
+        const v = nodo('button', 'segundo', caja, 'Volver a la portada'); v.dataset.volver = ''; v.addEventListener('click', volver); b.focus();
       }
-      function pintar() {
+      const pintar = () => conFoco(caja, dibujar);
+      function dibujar() {
         caja.replaceChildren(); history.replaceState(null, '', `?sala=${red.codigo}`);
         const cab = nodo('div', 'codigo', caja); nodo('span', '', cab, 'Código de la sala'); nodo('strong', '', cab, red.codigo);
-        const fila = nodo('div', 'fila', caja), cuantos = red.ocupados.filter(Boolean).length;
+        const fila = nodo('div', 'fila puestos-sala', caja), cuantos = red.ocupados.filter(Boolean).length;
         PANDAS.forEach((p, i) => {
           const f = nodo('div', `puesto${red.ocupados[i] ? ' dentro' : ''}`, fila); f.style.setProperty('--c', p.color); nodo('strong', '', f, p.nombre);
           nodo('span', '', f, i === red.yo ? 'Tú' : red.ocupados[i] ? 'En línea' : 'Bot');
           if (red.ocupados[i] && !antes[i]) { js[i].saltar(); js[i].vel.y = 7; audio.efecto('regalo'); kit.estallido(escena, [js[i].pos.x, 1.5, 0], js[i].color, 18, 4); }
         });
         antes = [...red.ocupados];
-        const jefe = red.yo === red.jefe, botones = nodo('div', 'fila', caja);
-        if (jefe) { const b = nodo('button', '', botones, cuantos > 1 ? `Empezar con ${cuantos}` : 'Empezar contra bots'); b.addEventListener('click', () => { b.disabled = true; red.empezar(); }); }
+        const jefe = red.yo === red.jefe;
+        // La sala recién creada toma lo último que eligió el anfitrión. En partida rápida siempre es viaje corto con rivales tranquilos
+        if (jefe && !red.publica && !propuesto) { propuesto = true; if (['modo', 'nivel', 'pais'].some((k) => red[k] !== plan[k])) red.elegir(plan.modo, plan.nivel, plan.pais); }
+        if (!red.publica) decisiones(caja, red, jefe, (c) => { Object.assign(plan, { modo: red.modo, nivel: red.nivel, pais: red.pais }, c); guardarEn({ ...leerGuardado(), ...plan }); red.elegir(plan.modo, plan.nivel, plan.pais); });
+        const botones = nodo('div', 'fila pie-sala', caja);
+        if (jefe) { const b = nodo('button', '', botones, red.publica ? (cuantos > 1 ? `Empezar con ${cuantos}` : 'Empezar contra bots') : rotulo(red)); b.dataset.k = 'empezar'; b.addEventListener('click', () => { b.disabled = true; red.empezar(); }); if (!caja.contains(document.activeElement)) b.focus({ preventScroll: true }); }
         const inv = nodo('button', 'segundo', botones, 'Invitar'); inv.addEventListener('click', async () => {
           try { if (matchMedia('(pointer: coarse)').matches && navigator.share) await navigator.share({ title: 'Panda Claus', text: '¡Entra a mi sala!', url: enlace() }); else { await navigator.clipboard.writeText(enlace()); inv.textContent = 'Enlace copiado'; } } catch (e) { if (e.name !== 'AbortError') nota.textContent = enlace(); }
         });
-        const v = nodo('button', 'segundo', botones, 'Salir'); v.addEventListener('click', volver);
+        const v = nodo('button', 'segundo', botones, 'Salir'); v.dataset.volver = ''; v.dataset.k = 'salir'; v.addEventListener('click', volver); inv.dataset.k = 'invitar';
         dicho = ''; nota = nodo('p', 'nota', caja, red.publica ? 'Buscando jugadores… Puedes esperar o empezar contra bots.' : jefe ? 'Comparte el código o el enlace. Empieza cuando estén todos.' : `Esperando a que ${PANDAS[red.jefe].nombre} empiece el viaje.`);
       }
       if (red) pintar(); else if (codigo) unir(codigo, ''); else inicio();
       const piso = [kit.colision(0, -1, 0, 40, 1, 30)];
-      return { update(dt, t) { animar(dt, t); if (red?.inicia && nota) { const s = `¡Hay rivales! Empieza en ${Math.max(0, Math.ceil((red.inicia - performance.now()) / 1000))} s`; if (s !== dicho) nota.textContent = dicho = s; } js.forEach((j, i) => { j.modo = red?.ocupados[i] ? 'celebrar' : null; j.mover(dt, piso); }); } };
+      return { update(dt, t) { animar(dt, t); leerMandos(dt); if (red?.inicia && nota) { const s = `¡Hay rivales! Empieza en ${Math.max(0, Math.ceil((red.inicia - performance.now()) / 1000))} s`; if (s !== dicho) nota.textContent = dicho = s; } js.forEach((j, i) => { j.modo = red?.ocupados[i] ? 'celebrar' : null; j.mover(dt, piso); }); } };
     }
   });
 
@@ -203,8 +287,15 @@ export function crearTorneo({ abrir, salir }) {
       const mayor = Math.max(...chispas);
       if (mayor > 0) jugadores.forEach((j, i) => { if (chispas[i] === mayor) j.panda.ponerTraje(true); });
       let fase = 'reglas', reloj = def.segundos, cuenta = 3.2, ultimo = 4, espera = 0;
-      const flotantes = [], v = new THREE.Vector3(), centro = new THREE.Vector3(), meta = new THREE.Vector3(); let primera = true;
-      const ctx = { ...base, jugadores, colisiones: [], terminar() { if (fase === 'juego') acabar(); },
+      const flotantes = [], guias = new Map(), v = new THREE.Vector3(), centro = new THREE.Vector3(), meta = new THREE.Vector3(); let primera = true, tabla = null;
+      // La guía dice qué hacer ahora. Una sola persona frente a la pantalla la ve grande; si hay más, cada una en su ficha
+      const mio = red ? puestos.findIndex((d) => d.tu) : 0, sola = !!red || puestos.length === 1;
+      function guia(texto, i) { for (const n of i == null ? [0, 1, 2, 3] : [i]) if (guias.get(n) !== texto) { guias.set(n, texto); pintarGuia(n); } }
+      function pintarGuia(n) {
+        if (!tabla?.isConnected || !puestos[n] || puestos[n].bot || (red && n !== mio)) return;
+        const donde = sola ? tabla : tabla.children[n]; let e = donde.querySelector('.guia'); e ??= nodo('div', 'guia', donde); e.textContent = guias.get(n) ?? ''; e.hidden = !e.textContent;
+      }
+      const ctx = { ...base, jugadores, nivel: nivelActual, guia, verMarca: (i) => (red ? !!puestos[i]?.tu : !!puestos[i] && !puestos[i].bot), colisiones: [], terminar() { if (fase === 'juego') acabar(); },
         separar() {
           for (let i = 0; i < 4; i++) for (let k = i + 1; k < 4; k++) {
             const a = jugadores[i], b = jugadores[k], dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d = Math.hypot(dx, dz) || 0.01, m = a.radio + b.radio;
@@ -239,12 +330,13 @@ export function crearTorneo({ abrir, salir }) {
       const cs = red ? nodo('div', 'fila', reglas) : null, listos = new Set(), vistos = [], quien = [];
       if (red) puestos.forEach((d, i) => { const f = nodo('div', 'puesto dentro', cs); f.style.setProperty('--c', PANDAS[i].color); nodo('strong', '', f, PANDAS[i].nombre); quien[i] = nodo('span', '', f, d.tu ? 'Tú' : d.bot ? 'Bot' : d.nombre); vistos[i] = nodo('em', '', f, ''); });
       const pista = nodo('p', 'listo', reglas, `Aprieta ${tecla} para empezar`); let dicho = '';
-      let tabla = null, cifras = [];
+      let cifras = [], botones = null;
 
       function empezar() {
         fase = 'cuenta'; reglas.remove();
         tabla = nodo('div', 'marcador', raiz);
         cifras = jugadores.map((j) => { const f = nodo('div', 'marca', tabla); f.style.setProperty('--c', j.color); nodo('span', '', f, nombreDe(j.i)); return nodo('b', '', f, '0'); });
+        for (const n of guias.keys()) pintarGuia(n);
       }
       function acabar() {
         fase = 'fin'; espera = 1.6; hud.reloj(null); audio.efecto('campana'); hud.aviso('¡Tiempo!', 1.4);
@@ -254,15 +346,23 @@ export function crearTorneo({ abrir, salir }) {
         const orden = clasificar(jugadores, 'puntos');
         orden.forEach(({ j, lugar }) => { chispas[j.i] += PREMIO[lugar]; j.modo = lugar === 0 ? 'celebrar' : null; });
         audio.efecto('exito');
-        const r = nodo('div', 'reglas', raiz); nodo('h2', '', r, tituloGanador(orden, def.pais));
-        for (const { j, lugar } of orden) { const f = nodo('div', 'renglon', r); f.style.setProperty('--c', j.color); nodo('b', '', f, `${lugar + 1}.`); nodo('strong', '', f, j.nombre); nodo('span', '', f, `${j.puntos} ${j.puntos === 1 ? 'punto' : 'puntos'}`); nodo('em', '', f, `+${PREMIO[lugar]} chispas`); }
-        nodo('p', 'listo', r, `Aprieta ${tecla} para seguir`); espera = 1.2;
+        const solo = modoActual === 'pais', mejores = jugadores.filter((j) => (red ? puestos[j.i]?.tu : j.humano)).map((j) => Math.floor(j.puntos)), record = mejores.length && Math.max(...mejores) > 0 && anotarMarca(def.id, Math.max(...mejores));
+        const r = nodo('div', `reglas${solo && !red ? ' resultado-pais' : ''}`, raiz); nodo('h2', '', r, tituloGanador(orden, def.pais));
+        if (record) nodo('p', 'listo', r, `Nueva mejor marca: ${Math.max(...mejores)}`);
+        for (const { j, lugar } of orden) { const f = nodo('div', 'renglon', r); f.style.setProperty('--c', j.color); nodo('b', '', f, `${lugar + 1}.`); nodo('strong', '', f, j.nombre); nodo('span', '', f, `${Math.floor(j.puntos)} ${Math.floor(j.puntos) === 1 ? 'punto' : 'puntos'}`); nodo('em', '', f, solo ? '' : `+${PREMIO[lugar]}, van ${chispas[j.i]} chispas`); }
+        if (!solo) nodo('p', '', r, parada + 1 < arenas.length ? `Sigue ${arenas[parada + 1].pais}, parada ${parada + 2} de ${arenas.length}.` : 'Era la última parada. ¡Al podio!');
+        if (solo && !red) {
+          const pie = nodo('div', 'fila pie-sala', r), otra = nodo('button', '', pie, 'Otra vez'), elegir = nodo('button', 'segundo', pie, 'Elegir otro'); elegir.dataset.volver = '';
+          otra.disabled = elegir.disabled = true; botones = [otra, elegir];
+          [otra, elegir].forEach((b, i) => b.addEventListener('click', () => { if (fase !== 'resultados') return; fase = 'listo'; repetir = !i; limpiar(); base.completar(); }));
+        } else nodo('p', 'listo', r, `Aprieta ${tecla} para seguir`);
+        espera = 1.2;
       }
 
       return {
         dispose() { nivel.dispose?.(); if (red) red.vigia = null; },
         update(dt, t) {
-          dispositivos.leer();
+          dispositivos.leer(); if (botones) leerMandos(dt);
           if (red) for (const j of jugadores) { // un bot reemplaza al que se fue, y le devuelve el puesto si vuelve
             j.humano = !!puestos[j.i] && !puestos[j.i].bot;
             const s = puestos[j.i]?.tu ? 'Tú' : j.humano ? 'En línea' : 'Bot'; if (fase === 'reglas' && quien[j.i].textContent !== s) quien[j.i].textContent = s;
@@ -287,7 +387,11 @@ export function crearTorneo({ abrir, salir }) {
             jugadores.forEach((j, i) => { const s = `${Math.floor(j.puntos)}`; if (cifras[i].textContent !== s) cifras[i].textContent = s; });
             if (reloj <= 0) acabar();
           } else if (fase === 'fin') { espera -= dt; if (espera <= 0) resultados(); }
-          else if (fase === 'resultados') { espera -= dt; if ((espera <= 0 && algunoAprieta()) || (red && espera < -8)) { fase = 'listo'; limpiar(); base.completar(); } }
+          else if (fase === 'resultados') {
+            espera -= dt;
+            if (botones) { if (espera <= 0 && botones[0].disabled) { botones.forEach((b) => { b.disabled = false; }); botones[0].focus({ preventScroll: true }); } }
+            else if ((espera <= 0 && algunoAprieta()) || (red && espera < -8)) { fase = 'listo'; limpiar(); base.completar(); }
+          }
           for (let i = flotantes.length - 1; i >= 0; i--) {
             const f = flotantes[i]; f.t += dt; f.p.y += dt * 1.3; v.copy(f.p).project(camara);
             f.e.style.transform = `translate(${((v.x + 1) / 2) * innerWidth}px, ${((1 - v.y) / 2) * innerHeight}px) translate(-50%, -50%)`; f.e.style.opacity = `${1 - f.t}`;
@@ -327,22 +431,26 @@ export function crearTorneo({ abrir, salir }) {
 
   // En línea, cada escena espera a que todos la carguen y toma las chispas del anfitrión
   const ir = (def, op) => { const r = red, turno = r?.turno; carga = abrir(def, r ? { ...op, enLinea: { cortar: r.cortar, sembrar: r.sembrar, correr: r.correr, get cerrada() { return r.cerrada; }, async lista() { await r.lista(chispas, turno); if (r.chispas) chispas = [...r.chispas]; } } } : op); };
-  const acabarViaje = () => { if (!red) { terminarTodo(); salir(); return; } red.terminar(); limpiar(); dispositivos = SIN_CONTROLES; abrir(salaEnLinea(), { etiqueta: 'Otra vuelta', breve: true, seguir() {} }); };
+  const acabarViaje = () => { if (!red) { limpiar(); aLaSala(); return; } enViaje(false); red.terminar(); limpiar(); dispositivos = SIN_CONTROLES; abrir(salaEnLinea(), { etiqueta: 'Otra vuelta', breve: true, seguir() {} }); };
   const premiar = () => ir(podio, { etiqueta: 'Fin del viaje', seguir: acabarViaje });
-  const jugar = () => ir(partida(arenas[parada]), { etiqueta: arenas[parada].pais, seguir: () => { parada++; parada < arenas.length ? viajar() : premiar(); } });
-  const viajar = () => ir(mapa(), { etiqueta: `Parada ${parada + 1}`, breve: true, seguir: jugar });
+  const jugar = () => ir(partida(arenas[parada]), { etiqueta: arenas[parada].pais, seguir: () => {
+    if (modoActual === 'pais') { if (red) acabarViaje(); else if (repetir) { chispas = [0, 0, 0, 0]; jugar(); } else aLaSala(); return; }
+    parada++; parada < arenas.length ? viajar() : premiar();
+  } });
+  const viajar = () => ir(mapa(), { etiqueta: `Parada ${parada + 1} de ${arenas.length}`, breve: true, seguir: jugar });
 
-  async function cargarArenas(ids) { arenas = []; for (const id of ids) { const m = modulos[`./arenas/${id}.js`]; if (m) arenas.push((await m()).default); } }
+  async function cargarArenas(ids) { for (const id of ids) { const m = modulos[`./arenas/${id}.js`]; if (m && !todas.has(id)) todas.set(id, (await m()).default); } }
   return {
     cerrar: terminarTodo,
-    async enLinea(codigo = null) { terminarTodo(); await cargarArenas(RUTA); abrir(salaEnLinea(codigo), { etiqueta: 'Hasta 4 pantallas', breve: true, seguir() {} }); },
-    // solo: id de una arena para probarla directo, con un humano en el teclado 1
+    async enLinea(codigo = null) { terminarTodo(); recordarPlan(); await cargarArenas(RUTA); abrir(salaEnLinea(codigo), { etiqueta: 'Hasta 4 pantallas', breve: true, seguir() {} }); },
+    // solo: id de una arena para probarla directo, con un humano en el teclado 1. &nivel-rival=0|1|2 elige los bots
     async empezar(solo = null) {
-      terminarTodo(); dispositivos = crearDispositivos();
-      await cargarArenas(solo ? [solo] : RUTA);
-      if (!arenas.length) { terminarTodo(); salir(); return; }
-      if (solo) { puestos = [dispositivos.lista[0]]; puestos[0].bot = /[?&]bots/.test(location.search); chispas = [0, 0, 0, 0]; parada = 0; abrir(partida(arenas[0]), { etiqueta: arenas[0].pais, seguir: () => { terminarTodo(); salir(); } }); return; }
-      abrir(sala, { etiqueta: '1 a 4 jugadores', breve: true, seguir: viajar });
+      terminarTodo(); dispositivos = crearDispositivos(); puestos = []; recordarPlan();
+      if (!solo) { await cargarArenas(RUTA); aLaSala(); return; }
+      if (!RUTA.includes(solo)) { terminarTodo(); salir(); return; }
+      await cargarArenas([solo]); const q = new URLSearchParams(location.search), nivel = +q.get('nivel-rival');
+      puestos = [dispositivos.lista[0]]; puestos[0].bot = q.has('bots');
+      ponerRuta('viaje', [0, 1, 2].includes(nivel) ? nivel : 0, [solo]); abrir(partida(arenas[0]), { etiqueta: arenas[0].pais, seguir: () => { terminarTodo(); salir(); } });
     }
   };
 }

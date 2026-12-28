@@ -19,8 +19,11 @@ export default {
   }
 };
 
+// En el orden del viaje, igual que RUTA en src/multi/torneo.js
+const PAISES = ['alaska', 'silicon', 'mexico', 'venezuela', 'alemania', 'japon', 'australia', 'bolivia'];
+
 export class Sala extends DurableObject {
-  puestos = Array(MAX).fill(null); fase = 'vacia'; reloj = null; limite = null; n = 0; chispas = [0, 0, 0, 0]; publica = false; arranca = null; inicia = 0; turno = Promise.resolve(); jefe = null; preparada = 0;
+  puestos = Array(MAX).fill(null); fase = 'vacia'; reloj = null; limite = null; n = 0; chispas = [0, 0, 0, 0]; publica = false; arranca = null; inicia = 0; turno = Promise.resolve(); jefe = null; preparada = 0; ruta = []; nivel = 0; modo = 'corto'; pais = 'mexico';
 
   // Solo la usa la instancia "~rapida": recuerda la última sala pública y la ofrece mientras tenga lugar
   publicar(no) { return (this.turno = this.turno.catch(() => {}).then(() => this.elegir(no))); }
@@ -71,7 +74,7 @@ export class Sala extends DurableObject {
   get vivos() { return this.puestos.filter((p) => p?.ws); }
   mandar(p, o) { try { p.ws.send(typeof o === 'string' ? o : JSON.stringify(o)); } catch { this.sale(p); } }
   todos(o) { const s = JSON.stringify(o); for (const p of this.vivos) this.mandar(p, s); }
-  avisar() { this.jefe ??= this.heredero(); const jefe = this.jefe; for (const p of this.vivos) this.mandar(p, { t: 'sala', yo: p.i, jefe, puestos: this.puestos.map(Boolean), fase: this.fase, publica: this.publica, faltan: this.inicia ? Math.max(0, this.inicia - Date.now()) : null, clave: p.clave, reingreso: p.vuelve }); }
+  avisar() { this.jefe ??= this.heredero(); const jefe = this.jefe; for (const p of this.vivos) this.mandar(p, { t: 'sala', yo: p.i, jefe, puestos: this.puestos.map(Boolean), fase: this.fase, publica: this.publica, faltan: this.inicia ? Math.max(0, this.inicia - Date.now()) : null, clave: p.clave, reingreso: p.vuelve, ruta: this.ruta, nivel: this.nivel, modo: this.modo, pais: this.pais}); }
   // En una sala pública nadie se conoce: con dos o más, el viaje arranca solo
   contar() {
     const v = this.vivos.length, debe = this.publica && this.fase === 'sala' && v > 1;
@@ -106,6 +109,7 @@ export class Sala extends DurableObject {
     if (!m) return; // "null" es JSON válido
     const jefe = this.jefe === p.i;
     if (m.t === 'e') { p.x = eje(m.x); p.y = eje(m.y); p.sost = m.s & 3; p.toque |= m.p & 3; }
+    else if (m.t === 'elegir' && jefe && this.fase === 'sala' && ['corto', 'completo', 'pais'].includes(m.modo) && Number.isInteger(m.nivel) && m.nivel >= 0 && m.nivel <= 2 && PAISES.includes(m.pais)) { this.modo = m.modo; this.nivel = m.nivel; this.pais = m.pais; this.avisar(); }
     else if (m.t === 'empezar' && jefe && this.fase === 'sala') this.empezar();
     else if (m.t === 'listo' && this.fase === 'juego') {
       p.listo = Math.max(p.listo, m.n | 0);
@@ -115,12 +119,16 @@ export class Sala extends DurableObject {
     else if (m.t === 'fin' && this.fase === 'juego' && m.n === this.n) { this.parar(); clearTimeout(this.carga); this.fase = 'sala'; this.plazo(SALA_QUIETA); this.contar(); this.avisar(); }
   }
   empezar() {
+    if (this.publica) { this.modo = 'corto'; this.pais = 'mexico'; this.nivel = 0; }
+    if (this.modo === 'pais') this.ruta = [this.pais];
+    else if (this.modo === 'completo') this.ruta = [...PAISES];
+    else { const opciones = PAISES.slice(0, -1); for (let i = opciones.length - 1; i > 0; i--) { const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1); [opciones[i], opciones[j]] = [opciones[j], opciones[i]]; } this.ruta = [...opciones.slice(0, 2), 'bolivia']; }
     // Los humanos van primero; las reservas mantienen su orden detrás de ellos.
     const jefePuesto = this.puestos[this.jefe], vivos = this.vivos, reservas = this.puestos.filter((p) => p && !p.ws && p.hasta > Date.now()), compactos = [...vivos, ...reservas].slice(0, MAX);
     const mapeo = new Map(compactos.map((p, i) => [p, i])); this.puestos = Array.from({ length: MAX }, (_, i) => compactos[i] ?? null);
     compactos.forEach((p, i) => { p.i = i; p.listo = 0; p.vuelve = false; p.chispas = null; }); this.jefe = mapeo.get(jefePuesto) ?? vivos[0]?.i ?? null;
     this.fase = 'juego'; this.contar(); this.n = 0; this.chispas = [0, 0, 0, 0]; this.plazo(PARTIDA_MAX);
-    this.avisar(); this.todos({ t: 'empieza', jugadores: vivos.length }); this.esperar();
+    this.avisar(); this.todos({ t: 'empieza', jugadores: vivos.length, ruta: this.ruta, nivel: this.nivel, modo: this.modo, pais: this.pais }); this.esperar();
   }
 
   // La siguiente escena arranca cuando todos la cargaron, o a los 20 segundos sin los que faltan
