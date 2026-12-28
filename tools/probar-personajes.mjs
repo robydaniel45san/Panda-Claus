@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { crearPanda, crearSanta } from '../src/core/personajes.js';
 import { crearKit } from '../src/core/kit.js';
 
-const fuente = execFileSync('git', ['show', 'HEAD:src/core/personajes.js'], { encoding: 'utf8' });
+// 0258750 es la versión de los personajes anterior a aligerarlos: con ella se compara
+const fuente = execFileSync('git', ['show', '0258750:src/core/personajes.js'], { encoding: 'utf8' });
 const threeUrl = import.meta.resolve('three');
 const anterior = await import(`data:text/javascript;base64,${Buffer.from(fuente.replace("from 'three'", `from '${threeUrl}'`)).toString('base64')}`);
 const tolerancia = 0.001;

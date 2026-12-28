@@ -37,7 +37,7 @@ try {
   const audio = { efecto(n) { if (!SON.has(n)) throw new Error(`Efecto inexistente: ${n}`); }, musica(n) { if (n && !MUS.has(n)) throw new Error(`Música inexistente: ${n}`); } };
   const escena = new THREE.Scene(), camara = new THREE.PerspectiveCamera(58, 16 / 9, 0.1, 900), kit = crearKit();
   const una = (k) => (m) => { if (resultado) throw new Error(`${k} llamado después de ${resultado}`); resultado = k; console.log(`  ${t.toFixed(0)}s ${k.toUpperCase()} ${m ?? ''}`); };
-  const ctx = { THREE, escena, camara, input, hud, audio, kit, estado: { regalos: 0, piezas: 0, errores: 0 }, Jugador, crearPanda, crearSanta, completar: una('completar'), fallar: una('fallar') };
+  const ctx = { THREE, escena, camara, input, hud, audio, kit, estado: { regalos: 0, piezas: 0, errores: 0 }, Jugador, crearPanda, crearSanta, completar: una('completar'), fallar: una('fallar'), sinAyuda() {} };
   process.on('unhandledRejection', (e) => { console.error('ERROR en promesa:', e); process.exit(1); });
 
   console.log(`Nivel ${def.id}: ${def.titulo} (${def.hora ?? def.pais})`);
