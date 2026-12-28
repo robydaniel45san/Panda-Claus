@@ -12,7 +12,7 @@ Hecho para el Christmas Game Hackathon.
 
 [![Tráiler de Panda Claus](videos/portada.jpg)](videos/panda-claus-trailer.mp4)
 
-- [Tráiler de 2 minutos](videos/panda-claus-trailer.mp4)
+- [Tráiler narrado (2:23)](videos/panda-claus-trailer.mp4) y [versión vertical (1 min)](videos/panda-claus-vertical.mp4)
 - [Teaser de la historia (30 s)](videos/teaser-historia.mp4)
 - [Teaser de los minijuegos (30 s)](videos/teaser-minijuegos.mp4)
 
@@ -21,7 +21,7 @@ Todo lo que se ve es el juego de verdad, grabado cuadro por cuadro. La música s
 ## Qué tiene
 
 - **Historia en 5 capítulos:** la guardia, la azotea, el vuelo por el mundo, la carrera entre micros y la cena. Cada uno abre con una página de libro. El mensaje: *"Un paso más, hijito. Solo uno más."*
-- **Vuelta al Mundo:** 6 minijuegos (Alaska, Silicon Valley, México, Venezuela, Japón y Bolivia) para 1 a 4 personas. Los puestos libres los juegan bots.
+- **Vuelta al Mundo:** 8 minijuegos (Alaska, Silicon Valley, México, Venezuela, Alemania, Japón, Australia y Bolivia) para 1 a 4 personas. Los puestos libres los juegan bots.
 - **Multijugador:** en la misma pantalla o en línea. **Partida rápida** te junta con quien esté conectado y arranca sola; para jugar con amigos, crea una sala y comparte el código de 4 letras.
 - **Controles:** teclado, mando y pantalla táctil.
 - **Cómo jugar:** cada capítulo y cada minijuego tiene su ventanita con el objetivo, los controles y las reglas. Se abre con el botón **Cómo jugar** o la tecla **H**.
