@@ -75,7 +75,9 @@ await Promise.all([
   }, { viewport: { width: 812, height: 375 }, hasTouch: true, isMobile: true }),
   caso('solo con mando', async (p) => {
     await p.evaluate(() => { window.m = { axes: [0, 0], buttons: Array.from({ length: 16 }, () => ({ pressed: false })) }; navigator.getGamepads = () => [m, null, null, null]; });
-    const toca = async (n) => { await p.evaluate((n) => { m.buttons[n].pressed = true; }, n); await p.waitForTimeout(90); await p.evaluate((n) => { m.buttons[n].pressed = false; }, n); await p.waitForTimeout(90); };
+    // Pulsa y suelta contando cuadros del juego, no milisegundos: en un equipo cargado los cuadros tardan más
+    const cuadros = () => p.evaluate(() => new Promise((ok) => { let k = 4; const f = () => (--k ? requestAnimationFrame(f) : ok()); requestAnimationFrame(f); }));
+    const toca = async (n) => { for (const si of [true, false]) { await p.evaluate(([n, si]) => { m.buttons[n].pressed = si; }, [n, si]); await cuadros(); } };
     await entrar(p); await toca(0); exigir(await p.locator('.puesto.dentro').count() === 1 && /Mando 1/.test(await p.locator('.puesto').first().textContent()), 'el mando no tomó el primer puesto');
     await toca(12); await toca(12); await toca(14); await toca(14); await toca(0); exigir(await p.locator('.paises-sala button').count() === 8, 'el mando no abrió los países');
     await toca(13); await toca(0); await toca(13); await toca(13); await toca(13); const t = await p.evaluate(() => document.activeElement.textContent); exigir(/^Jugar |Volver/.test(t), `el foco quedó en ${t}`); if (/Volver/.test(t)) await toca(14); await toca(0); await p.reglas();

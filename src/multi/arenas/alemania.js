@@ -1,14 +1,15 @@
 // Mercadito navideño: cada encargo vuelve a la caseta que lo pidió.
-import { crearTorpeza, guia } from '../ayudas.js';
+import { crearTorpeza, crearMarca, guia, jugado } from '../ayudas.js';
 export default {
   id: 'alemania', pais: 'Alemania', titulo: 'Mercadito de Navidad', lugar: [10, 51],
   regla: 'Lleva cada adorno a la caseta que lo pide.',
+  botones: ['Saltar', 'Empujar'],
   controles: { a: 'Saltar', b: 'Empujar y soltar carga rival' },
   puntos: ['Toca un objeto de la mesa y llévalo al dibujo igual.', 'Entrega normal: 2 puntos. Caseta dorada: 4.', 'Cada 20 segundos el piso resbala durante 5.'],
   dato: 'En muchos mercados navideños alemanes se venden adornos hechos a mano y pan de especias.',
   segundos: 65, musica: 'azotea',
   crear(ctx) {
-    const torpe = crearTorpeza(ctx, { demora: [0.9, 0.55, 0.02], velocidad: [0.42, 0.62, 1], error: [0.4, 0.27, 0.01] });
+    const torpe = crearTorpeza(ctx, { demora: [0.7, 0.55, 0.02], velocidad: [0.56, 0.65, 1], error: [0.32, 0.3, 0.01] });
     const { THREE, escena, kit, jugadores, colisiones, audio, hud } = ctx, azar = kit.azar(610);
     kit.vestir({ nieve: ['#edf3f5', '#dce7ec'], madera: ['#70452d', '#96613b', '#b47a4a'], revoque: ['#e9d7b5', '#d4c19e'] });
     kit.noche(escena, { arriba: '#0f1a3a', abajo: '#4a5a92', niebla: '#33406c', cerca: 34, lejos: 110, estrellas: 90, luna: false, luz: '#ffe5bd', fuerza: 1.15, ambiente: '#93a9e0', piso: '#4a4a66', relleno: 0.85 });
@@ -108,10 +109,11 @@ export default {
       return g;
     };
     const items = tipos.map((_, i) => { const m = articulo(i); m.position.set((i % 2 ? 0.58 : -0.58), 0.32, i < 2 ? -0.42 : 0.42); escena.add(m); return { m, tipo: i, libre: true, fase: i * 1.4 }; });
-    const estado = jugadores.map((j) => { j.poner(azar() * 8 - 4, 0, 6.3 + azar() * 3, Math.PI); return { carga: -1, bloqueo: 0, ruta: new THREE.Vector3(), cambio: 0.4 + azar(), gatillo: azar() * 0.8 }; });
+    const estado = jugadores.map((j) => { j.poner(azar() * 8 - 4, 0, 6.3 + azar() * 3, Math.PI); return { carga: -1, bloqueo: 0, ultimaVictima: -1, ruta: new THREE.Vector3(), cambio: 0.4 + azar(), gatillo: azar() * 0.8 }; });
+    const marcas = jugadores.map((j) => crearMarca(ctx, j, casetas[0].x, casetas[0].z + 2.15, 0.9));
     const dist = (x, z, p) => Math.hypot(x - p.x, z - p.z);
     let resbala = 0, proxima = 20, aviso = 0;
-    function pensar(j, dt) {
+    function pensar(j, dt, t) {
       const e = estado[j.i], m = j.mando; e.cambio -= dt; e.gatillo -= dt;
       guia(ctx, e.carga >= 0 ? 'Entrega en su caseta' : 'Agarra un adorno', j);
       let target;
@@ -121,7 +123,7 @@ export default {
       const dx = e.ruta.x - j.pos.x, dz = e.ruta.z - j.pos.z, d = Math.hypot(dx, dz); if (d > 0.32) { m.x = dx / d; m.y = -dz / d; }
       if (e.carga >= 0 && dist(j.pos.x, j.pos.z, { x: casetas[e.carga].x, z: casetas[e.carga].z + 2.15 }) < 2.5 && e.gatillo <= 0) e.gatillo = 0.45 + azar() * 0.7;
       if (e.carga < 0 && e.gatillo <= 0 && d < 1.3) { e.gatillo = 0.55 + azar(); if (azar() < 0.8) m.a = true; }
-      const rival = jugadores.find((k) => k !== j && estado[k.i].carga >= 0 && dist(j.pos.x, j.pos.z, k.pos) < 1.5); if (rival && e.gatillo < 0 && azar() < 0.3) m.b = true;
+      const rival = jugadores.find((k) => k !== j && estado[k.i].carga >= 0 && ((ctx.nivel ?? 0) !== 0 || k.i !== e.ultimaVictima) && dist(j.pos.x, j.pos.z, k.pos) < 1.5); if (jugado(ctx, t) >= 8 && rival && e.gatillo < 0 && azar() < 0.3) m.b = true;
       if (j.enSuelo && azar() < dt * 0.08) m.a = true;
       torpe(j, dt);
     }
@@ -133,14 +135,17 @@ export default {
       for (const it of items) { it.m.rotation.y += dt * 0.8; it.m.position.y = 0.32 + Math.sin(t * 2 + it.fase) * 0.04; }
       for (const j of jugadores) {
         const e = estado[j.i], m = j.mando; e.bloqueo = Math.max(0, e.bloqueo - dt); j.agarre = resbala ? 1.8 : 12;
+        guia(ctx, e.carga >= 0 ? 'Entrega en su caseta' : 'Agarra un adorno', j);
+        const marca = marcas[j.i]; if (e.carga >= 0) marca.seguir([casetas[e.carga]], (c) => ({ x: c.x, z: c.z + 2.15 })); else marca.seguir(items.filter((it) => it.libre), (it) => it.m.position);
+        marca.update(t);
         if (jugando && j.aturdido <= 0) {
           if (m.a && j.enSuelo) j.saltar();
-          if (m.b && e.bloqueo <= 0) { e.bloqueo = 0.8; for (const k of jugadores) if (k !== j && estado[k.i].carga >= 0 && dist(j.pos.x, j.pos.z, k.pos) < 1.45) { estado[k.i].carga = -1; k.empujar((k.pos.x - j.pos.x) * 3, 1.1, (k.pos.z - j.pos.z) * 3, 0.25); audio.efecto('golpe'); ctx.flotante('¡Se cayó!', k.pos, '#ffc53d'); } }
+          if (jugado(ctx, t) >= 8 && m.b && e.bloqueo <= 0) { e.bloqueo = 0.8; for (const k of jugadores) if (k !== j && estado[k.i].carga >= 0 && dist(j.pos.x, j.pos.z, k.pos) < 1.45) { e.ultimaVictima = k.i; estado[k.i].carga = -1; k.empujar((k.pos.x - j.pos.x) * 3, 1.1, (k.pos.z - j.pos.z) * 3, 0.25); audio.efecto('golpe'); ctx.flotante('Carga caída por empujón', k.pos, '#ffc53d'); } }
         }
         j.mover(dt, colisiones);
         if (jugando && j.aturdido <= 0) {
-          if (e.carga >= 0 && dist(j.pos.x, j.pos.z, casetas[e.carga]) < (j.humano ? 2.35 : 2.45)) { const base = casetas[e.carga].oro ? 4 : 2, min = Math.min(...jugadores.map((k) => k.puntos)), pts = base + (j.puntos <= min ? 1 : 0); j.sumar(pts); ctx.flotante(`+${pts}`, j.pos, casetas[e.carga].oro ? '#ffc53d' : j.color); audio.efecto('exito'); e.carga = -1; }
-          if (e.carga < 0) for (const it of items) if (it.libre && dist(j.pos.x, j.pos.z, it.m.position) < (j.humano ? 1.2 : 1.3)) { it.libre = false; it.m.visible = false; e.carga = it.tipo; break; }
+        if (e.carga >= 0 && dist(j.pos.x, j.pos.z, casetas[e.carga]) < 2.6) { const pts = casetas[e.carga].oro ? 4 : 2; j.sumar(pts); ctx.flotante(casetas[e.carga].oro ? '+4 caseta dorada' : '+2 entrega', j.pos, casetas[e.carga].oro ? '#ffc53d' : j.color); audio.efecto('exito'); e.carga = -1; }
+          if (e.carga < 0) for (const it of items) if (it.libre && dist(j.pos.x, j.pos.z, it.m.position) < 1.65) { it.libre = false; it.m.visible = false; e.carga = it.tipo; break; }
         }
         if (e.carga >= 0) { const it = items[e.carga]; it.m.visible = true; it.m.position.set(j.pos.x, j.pos.y + 1.95, j.pos.z); }
       }
@@ -148,6 +153,6 @@ export default {
       for (const it of items) if (!it.libre && !jugadores.some((j) => estado[j.i].carga === it.tipo)) { it.libre = true; it.m.visible = true; it.m.position.set((azar() - 0.5) * 1.1, 0.32, (azar() - 0.5) * 0.9); }
       ctx.camaraGrupo(dt, { altura: 0.9, distancia: 0.82, min: ctx.camara.aspect < 1 ? 35 : 25, max: ctx.camara.aspect < 1 ? 40 : 32, centro: [0, 0, 0] });
     }
-    return { update, pensar, prueba: { ver(j) { const e = estado[j.i]; return { carga: e.carga, objetos: items.filter((it) => it.libre).map((it) => ({ tipo: it.tipo, x: it.m.position.x, z: it.m.position.z })), casetas: casetas.map((c) => ({ x: c.x, z: c.z + 2.15, tipo: c.tipo })) }; } } };
+    return { update, pensar, prueba: { ver(j) { const e = estado[j.i]; return { carga: e.carga, objetos: items.filter((it) => it.libre).map((it) => ({ tipo: it.tipo, x: it.m.position.x, z: it.m.position.z })), casetas: casetas.map((c) => ({ x: c.x, z: c.z + 2.15, tipo: c.tipo })) }; } }, dispose() { marcas.forEach((m) => m.quitar()); } };
   }
 };

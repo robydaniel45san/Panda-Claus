@@ -47,6 +47,14 @@ export function crearTorneo({ abrir, salir }) {
   function enViaje(si) { viajeActivo = si; if (botonSalir) botonSalir.textContent = si && !red ? 'Volver a la sala' : 'Volver a la portada'; }
   botonSalir?.addEventListener('click', (e) => { if (!viajeActivo || red) return; e.stopImmediatePropagation(); document.getElementById('seguir').click(); aLaSala(); }, true);
   const ESPERA_REGLAS = 16; // segundos, solo en línea
+  // En pantalla táctil los botones dicen lo que hacen en este minijuego; al salir vuelven a como estaban
+  function rotularBotones(def = null) {
+    ['Space', 'KeyE'].forEach((k, i) => {
+      const b = document.querySelector(`.pulsables [data-k="${k}"]`); if (!b) return;
+      b.antes ??= b.innerHTML; b.classList.toggle('con-nombre', !!def?.botones); if (def?.botones) b.textContent = def.botones[i]; else b.innerHTML = b.antes;
+    });
+    const p = document.querySelector('.palanca'); if (p) p.style.display = def?.quieto ? 'none' : '';
+  }
   const algunoAprieta = (b = 'a') => dispositivos.lista.some((d) => d.estado?.[b]);
 
   // ---------- Sala ----------
@@ -293,9 +301,9 @@ export function crearTorneo({ abrir, salir }) {
       function guia(texto, i) { for (const n of i == null ? [0, 1, 2, 3] : [i]) if (guias.get(n) !== texto) { guias.set(n, texto); pintarGuia(n); } }
       function pintarGuia(n) {
         if (!tabla?.isConnected || !puestos[n] || puestos[n].bot || (red && n !== mio)) return;
-        const donde = sola ? tabla : tabla.children[n]; let e = donde.querySelector('.guia'); e ??= nodo('div', 'guia', donde); e.textContent = guias.get(n) ?? ''; e.hidden = !e.textContent;
+        const donde = sola ? tabla : tabla.children[n]; let e = donde.querySelector('.guia-juego'); e ??= nodo('div', 'guia-juego', donde); e.textContent = guias.get(n) ?? ''; e.hidden = !e.textContent;
       }
-      const ctx = { ...base, jugadores, nivel: nivelActual, guia, verMarca: (i) => (red ? !!puestos[i]?.tu : !!puestos[i] && !puestos[i].bot), colisiones: [], terminar() { if (fase === 'juego') acabar(); },
+      const ctx = { ...base, jugadores, nivel: nivelActual, get jugado() { return def.segundos - reloj; }, guia, verMarca: (i) => (red ? !!puestos[i]?.tu : !!puestos[i] && !puestos[i].bot), colisiones: [], terminar() { if (fase === 'juego') acabar(); },
         separar() {
           for (let i = 0; i < 4; i++) for (let k = i + 1; k < 4; k++) {
             const a = jugadores[i], b = jugadores[k], dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d = Math.hypot(dx, dz) || 0.01, m = a.radio + b.radio;
@@ -333,7 +341,7 @@ export function crearTorneo({ abrir, salir }) {
       let cifras = [], botones = null;
 
       function empezar() {
-        fase = 'cuenta'; reglas.remove();
+        fase = 'cuenta'; reglas.remove(); rotularBotones(def);
         tabla = nodo('div', 'marcador', raiz);
         cifras = jugadores.map((j) => { const f = nodo('div', 'marca', tabla); f.style.setProperty('--c', j.color); nodo('span', '', f, nombreDe(j.i)); return nodo('b', '', f, '0'); });
         for (const n of guias.keys()) pintarGuia(n);
@@ -360,7 +368,7 @@ export function crearTorneo({ abrir, salir }) {
       }
 
       return {
-        dispose() { nivel.dispose?.(); if (red) red.vigia = null; },
+        dispose() { nivel.dispose?.(); rotularBotones(); if (red) red.vigia = null; },
         update(dt, t) {
           dispositivos.leer(); if (botones) leerMandos(dt);
           if (red) for (const j of jugadores) { // un bot reemplaza al que se fue, y le devuelve el puesto si vuelve

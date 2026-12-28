@@ -1,14 +1,16 @@
 // Navidad de verano: toma los regalos antes de que la marea los vuelva a llevar.
-import { crearTorpeza, guia } from '../ayudas.js';
+import { crearTorpeza, crearCierre, crearMarca, guia, jugado } from '../ayudas.js';
 export default {
   id: 'australia', pais: 'Australia', titulo: 'Navidad en la playa', lugar: [134, -25],
   regla: 'Junta los regalos de la orilla y esquiva la ola grande.',
+  botones: ['Saltar', 'Zambullir'],
   controles: { a: 'Saltar', b: 'Zambullida: alcanza lejos y te deja en el suelo' },
-  puntos: ['Regalo normal: 1 punto. Dorado: 3.', 'La espuma avisa antes de la ola grande.', 'Salta o súbete a un castillo para no perder punto.'],
+  puntos: ['Regalo normal: 1. Dorado: 3.', 'La espuma avisa antes de la ola grande.', 'Últimos 15 segundos: puntos dobles.'],
   dato: 'En Australia, la Navidad cae en verano y es común celebrarla al aire libre, incluso en la playa.',
   segundos: 65, musica: 'vuelo',
   crear(ctx) {
     const torpe = crearTorpeza(ctx, { demora: [0.72, 0.45, 0.02], velocidad: [0.5, 0.7, 1], error: [0.38, 0.22, 0.01] });
+    const cierre = crearCierre(ctx, 65);
     const { THREE, escena, kit, jugadores, colisiones, audio, hud } = ctx, azar = kit.azar(13425);
     kit.vestir({ tierra: ['#e8c987'], madera: ['#a46b42', '#79533a'] });
     kit.noche(escena, { arriba: '#538bb1', abajo: '#f4bd83', niebla: '#b7d4d5', cerca: 38, lejos: 120, estrellas: 0, luna: false, nubes: 0.65, luz: '#ffe3b4', fuerza: 2.1, ambiente: '#b7e0ed', piso: '#9db8a7', relleno: 1.4 });
@@ -79,6 +81,7 @@ export default {
       const dorado = i === 3, m = kit.regalo(dorado ? '#ffc53d' : ['#d84c4c', '#2f91a5', '#6bb36a'][i % 3], '#fff0c9', 0.52); escena.add(m);
       return { m, dorado, x: -8.4 + i * 2.8, z: -12 - (i % 3) * 1.05, fase: i * 0.8, espera: i * 0.27, tomado: false };
     });
+    const marcas = jugadores.map((j) => crearMarca(ctx, j, 0, 0, 0.9));
     const espumaOla = kit.caja(90, 0.32, 0.75, '#e5fff8', { emisivo: '#c9f3ed', intensidad: 0.75, sombra: false });
     const paredOla = kit.caja(90, 4.4, 0.9, '#2786a0', { emisivo: '#2786a0', intensidad: 0.45, sombra: false });
     const sombraOla = kit.caja(90, 0.025, 4.4, '#245767', { sombra: false }); escena.add(paredOla, espumaOla, sombraOla); paredOla.visible = espumaOla.visible = sombraOla.visible = false;
@@ -86,7 +89,7 @@ export default {
     const dist = (x, z, p) => Math.hypot(x - p.x, z - p.z), zonaMojada = (j) => j.pos.z < -5.7;
     let grande = 15, faseOla = 0, olaT = 0;
     function pensar(j, dt) {
-      guia(ctx, 'Agarra un regalo', j);
+      guia(ctx, faseOla === 1 || faseOla === 2 ? '¡Sube a la roca!' : 'Agarra un regalo', j);
       const e = estado[j.i], m = j.mando; e.cambio -= dt; e.gatillo -= dt;
       let objetivo = null, menor = Infinity;
       for (const r of regalos) if (!r.tomado && r.espera < 0.8) { const d = dist(j.pos.x, j.pos.z, r); if (d < menor) { menor = d; objetivo = r; } }
@@ -99,6 +102,7 @@ export default {
       torpe(j, dt);
     }
     function update(dt, t, jugando) {
+      cierre.update(t);
       grande -= dt;
       if (faseOla === 0 && grande <= 2) { faseOla = 1; olaT = 2; hud.aviso('¡Ola grande! ¡A la arena alta!', 2); }
       if (faseOla === 1) {
@@ -107,13 +111,16 @@ export default {
       } else if (faseOla === 2) {
         paredOla.position.z = -5.7; espumaOla.position.z = -5.1; sombraOla.position.z = -2.8; olaT -= dt;
         if (olaT <= 0) {
-          if (jugando) for (const j of jugadores) if (zonaMojada(j) && !seguros.some(([x, z]) => dist(j.pos.x, j.pos.z, { x, z }) < 2.1) && j.aturdido <= 0) { j.sumar(-1); j.empujar(0, 1.2, 4.2, 0.2); ctx.flotante('−1 · ¡la ola!', j.pos, '#9ce7ee'); }
+          if (jugando && jugado(ctx, t) >= 8) for (const j of jugadores) if (zonaMojada(j) && !seguros.some(([x, z]) => dist(j.pos.x, j.pos.z, { x, z }) < 2.1) && j.aturdido <= 0) { const pts = -cierre.puntos(1, t); j.sumar(pts); j.empujar(0, 1.2, 4.2, 0.2); ctx.flotante(`${pts} te mojó la ola`, j.pos, '#9ce7ee'); }
           faseOla = 0; grande = 13 + azar() * 4; paredOla.visible = espumaOla.visible = sombraOla.visible = false;
         }
       }
       for (let i = 0; i < franjas.length; i++) { franjas[i].position.z = -9.6 - i * 4.1 + Math.sin(t * 1.1 + i) * 0.7; }
       for (const j of jugadores) {
         const e = estado[j.i], m = j.mando; e.buceo = Math.max(0, e.buceo - dt); e.recarga = Math.max(0, e.recarga - dt); e.caido = Math.max(0, e.caido - dt);
+        guia(ctx, faseOla === 1 || faseOla === 2 ? '¡Sube a la roca!' : 'Agarra un regalo', j);
+        const marca = marcas[j.i]; if (faseOla === 1 || faseOla === 2) marca.seguir(seguros, ([x, z]) => ({ x, z })); else marca.seguir(regalos.filter((r) => !r.tomado && r.espera <= 0));
+        marca.update(t);
         if (jugando && j.aturdido <= 0) {
           if (m.a && j.enSuelo && e.caido <= 0) j.saltar();
           if (m.b && e.recarga <= 0 && e.caido <= 0) { e.recarga = 1.25; e.buceo = 0.5; e.caido = 0.5; j.vel.x += Math.sin(j.mira) * 8; j.vel.z += Math.cos(j.mira) * 8; j.vel.y = 2; }
@@ -124,8 +131,8 @@ export default {
       ctx.separar();
       if (jugando) for (const r of regalos) if (!r.tomado && r.espera <= 0) {
         let quien = null, cerca = Infinity;
-        for (const j of jugadores) if (j.aturdido <= 0) { const d = dist(j.pos.x, j.pos.z, r), alcance = estado[j.i].buceo > 0 ? 2.5 : 1.05; if (d < alcance && d < cerca) { quien = j; cerca = d; } }
-        if (quien) { r.tomado = true; quien.sumar(r.dorado ? 3 : 1); ctx.flotante(r.dorado ? '+3' : '+1', quien.pos, r.dorado ? '#ffc53d' : quien.color); audio.efecto('regalo'); }
+        for (const j of jugadores) if (j.aturdido <= 0) { const d = dist(j.pos.x, j.pos.z, r), alcance = estado[j.i].buceo > 0 ? 2.5 : (j.humano ? 1.25 : 1.05); if (d < alcance && d < cerca) { quien = j; cerca = d; } }
+          if (quien) { r.tomado = true; const pts = cierre.puntos(r.dorado ? 3 : 1, t); quien.sumar(pts); ctx.flotante(`+${pts} regalo${r.dorado ? ' dorado' : ''}`, quien.pos, r.dorado ? '#ffc53d' : quien.color); audio.efecto('regalo'); }
       }
       for (const r of regalos) {
         if (r.tomado) { r.espera = 3.2 + azar() * 2.2; r.tomado = false; r.x = azar() * 16 - 8; r.z = -12 - azar() * 3; r.m.visible = false; }
@@ -134,6 +141,6 @@ export default {
       }
       ctx.camaraGrupo(dt, { altura: 0.85, distancia: 0.86, min: 23, max: 31, centro: [0, 0, -1.5] });
     }
-    return { update, pensar, prueba: { ver(j) { return { regalos: regalos.filter((r) => !r.tomado && r.espera <= 0).map((r) => ({ x: r.x, z: r.z, dorado: r.dorado })), ola: { fase: faseOla, z: paredOla.position.z }, seguros: seguros.map(([x, z]) => ({ x, z })) }; } }, dispose() { paredOla.removeFromParent(); espumaOla.removeFromParent(); sombraOla.removeFromParent(); } };
+    return { update, pensar, prueba: { ver(j) { return { regalos: regalos.filter((r) => !r.tomado && r.espera <= 0).map((r) => ({ x: r.x, z: r.z, dorado: r.dorado })), ola: { fase: faseOla, z: paredOla.position.z }, seguros: seguros.map(([x, z]) => ({ x, z })) }; } }, dispose() { marcas.forEach((m) => m.quitar()); paredOla.removeFromParent(); espumaOla.removeFromParent(); sombraOla.removeFromParent(); } };
   }
 };

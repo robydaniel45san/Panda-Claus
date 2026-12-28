@@ -82,9 +82,9 @@ button.puesto:hover:not(:disabled) { background: rgb(255 255 255 / .06); color: 
 .sala .detalle-pais { margin: 0 0 12px; text-align: left; }
 .detalle-pais b { color: var(--dorado); }
 .pie-sala { margin: 12px 0 0; }
-.guia { color: var(--claro); font-size: 13px; line-height: 1.2; }
-.marcador > .guia { position: absolute; left: 50%; bottom: calc(100% + 10px); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); padding: 8px 18px; border-radius: 14px; background: var(--panel); font-size: 22px; font-weight: 700; }
-.guia[hidden] { display: none; }
+.guia-juego { color: var(--claro); font-size: 13px; line-height: 1.2; }
+.marcador > .guia-juego { position: absolute; left: 50%; bottom: calc(100% + 10px); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); padding: 8px 18px; border-radius: 14px; background: var(--panel); font-size: 22px; font-weight: 700; }
+.guia-juego[hidden] { display: none; }
 @media (max-width: 720px) {
   .sala, .con-tactil .sala { padding: 12px 12px 0; width: calc(100vw - 16px); max-height: calc(100dvh - 72px); }
   .pie-sala { position: sticky; bottom: 0; flex-wrap: nowrap; gap: 8px; margin: 0 -12px; padding: 10px 12px; background: #10141b; }
@@ -96,9 +96,13 @@ button.puesto:hover:not(:disabled) { background: rgb(255 255 255 / .06); color: 
   .opciones-sala { gap: 6px; } .opciones-sala button { padding: 8px 4px; font-size: 14px; }
   .paises-sala { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .paises-sala button { min-height: 48px; padding: 6px 10px; font-size: 13px; } .paises-sala strong { font-size: 15px; }
-  .marcador > .guia { font-size: 18px; padding: 6px 14px; }
+  .marcador > .guia-juego { font-size: 18px; padding: 6px 14px; }
 }
 @media (max-height: 520px) and (orientation: landscape) {
   body.con-tactil .sala { left: 16px; top: 8px; transform: none; width: calc(100vw - 170px); max-height: calc(100dvh - 16px); padding-bottom: 0; }
   .pie-sala { position: sticky; bottom: 0; margin: 0 -16px; padding: 8px 16px; background: #10141b; }
 }
+/* En pantalla táctil el marcador va arriba: la guía, debajo */
+.con-tactil .marcador > .guia-juego { bottom: auto; top: calc(100% + 8px); }
+.pulsables button.con-nombre { font-size: 13px; }
+.pulsables button.con-nombre:last-child { font-size: 16px; }

@@ -1,16 +1,21 @@
-import { crearTorpeza, guia } from '../ayudas.js';
+import { crearCierre, guia } from '../ayudas.js';
 import { crearLeyenda } from '../../modelos/leyendas.js';
 import { crearCampanario, crearCatedral, crearCristo, crearCruceno, crearMision, crearPerezoso } from '../../modelos/crucenos.js';
 // Fiesta navideña cruceña y carrera del palo encebado.
 export default {
   id: 'bolivia', pais: 'Bolivia', titulo: 'El palo encebado', lugar: [-63, -18],
   regla: 'Trepa el palo engrasado al ritmo y llega al regalo de la punta.',
+  botones: ['Trepar', 'Ceniza'],
   controles: { a: 'Trepar', b: 'Ponerte ceniza en las manos' }, quieto: true,
-  puntos: ['Aprieta cuando la raya clara cruza la franja verde. Fuera de ella, resbalas.', 'Con ceniza, tus 3 siguientes trepadas suben más, pero te detiene un momento.', 'Cada 3 metros vale 1 punto. Llegar a la punta, 5, y empiezas otra vez.'],
+  puntos: ['Aprieta con la raya en lo verde; fuera, resbalas.', 'Cada 3 m: +1. Llegar arriba: +5.', 'Con ceniza, tres trepadas suben más.', 'Últimos 15 segundos: puntos dobles.'],
   dato: 'El cuñapé y el somó son sabores muy queridos del oriente boliviano.',
   segundos: 70, musica: 'camino',
   crear(ctx) {
-    const nivel = Math.max(0, Math.min(2, ctx.nivel ?? 0)), torpe = crearTorpeza(ctx, { demora: [0.5, 0.03, 0.01], velocidad: [0.7, 0.98, 1], error: [0.5, 0.03, 0.02] });
+    const nivel = Math.max(0, Math.min(2, ctx.nivel ?? 0));
+    // La raya sube y baja; lo verde que se ve es exactamente lo que cuenta. Un impulso por pasada
+    const CENTRO = 0.52, RITMO = [1.65, 2.05, 2.25][nivel], ANCHO = [0.36, 0.3, 0.3][nivel], PERFECTO = 0.1, enVerde = (u) => Math.abs(u - CENTRO) < ANCHO / 2, alto = (u) => -0.76 + u * 1.52;
+    const BOT = { perfecto: [0.22, 0.32, 0.62][nivel], acierta: [0.88, 0.8, 0.96][nivel], falla: [0.94, 0.9, 0.98][nivel] };
+    const cierre = crearCierre(ctx, 70);
     const { THREE, escena, kit, jugadores } = ctx, C = kit.COLORES;
     kit.noche(escena, { arriba: '#131c45', abajo: '#d9694f', niebla: '#7a4350', cerca: 45, lejos: 165, estrellas: 360, nubes: 0.7, luz: '#ffdcb0', fuerza: 2.3, ambiente: '#b9b4f0', piso: '#7a4a38', relleno: 1.35 });
     kit.horizonte(escena, { dentro: 16, y: -0.62, suelo: '#7d5a48', tipo: 'ciudad', color: '#5a3b4e', alto: 9, semilla: 11 });
@@ -94,7 +99,7 @@ export default {
     // Vecinas y vecinos celebran junto al mercado, cada uno con ropa distinta.
     const gente = [];
     // Don Percy y los personajes de siempre, de cara a quien juega
-    for (const [id, x, z, ry] of [['percy', 0, 11.5, 0], ['cunapes', -18, 10.5, 0.35], ['camba', -12, 9.5, 0.2], ['tipoy', -6, 10.5, 0.1], ['abuelo', 6, 10.5, -0.1], ['tamborita', 12, 9.5, -0.2]]) {
+    for (const [id, x, z, ry] of [['percy', 0, 11.5, 0], ['cunapes', -18, 10.5, 0.35], ['camba', -11.5, 9.5, 0.2], ['tipoy', -4.3, 10.5, 0.1], ['abuelo', 4.3, 10.5, -0.1], ['tamborita', 11.5, 9.5, -0.2]]) {
       const p = crearCruceno(kit, ctx.crearPanda, id, { escala: id === 'percy' ? 1.45 : 1.25 });
       const l = kit.letrero(p.nombre, { ancho: id === 'percy' ? 2.6 : 2.5, alto: 0.48, color: id === 'percy' ? '#ffc53d' : '#f5f5f2', fondo: '#1b222c', brillo: 0.9 }); l.position.set(0, id === 'percy' ? 3.2 : 3.35, 0); p.grupo.add(l);
       p.grupo.position.set(x, 0, z); p.grupo.rotation.y = ry;
@@ -114,70 +119,67 @@ export default {
       j.panda.ponerTraje(true);
       const marca = new THREE.Group(), base = new THREE.Group();
       // Zona verde fija fusionada y cursor brillante que recorre la escala.
-      const placa = kit.caja(1.65, 2.1, 0.16, '#18212d'); base.add(placa); placa.position.z = -0.12;
-      const zona = kit.caja(1.42, 0.42, 0.2, '#27c981', { emisivo: '#1aff9a', intensidad: 1.8 }); base.add(zona); zona.position.y = 0.24; zona.position.z = 0.03;
-      base.add(kit.caja(1.25, 0.23, 0.12, '#31e58a', { emisivo: '#31e58a', intensidad: 1.6 }));
+      const placa = kit.caja(1.65, 2.1, 0.16, '#18212d'); base.add(placa); placa.position.set(0, -1.05, -0.12);
+      const zona = kit.caja(1.42, ANCHO * 1.52, 0.12, '#1fa56c', { emisivo: '#1aff9a', intensidad: 0.9 }); base.add(zona); zona.position.y = alto(CENTRO) - ANCHO * 0.76; // las cajas se apoyan en su base
+      const medio = kit.caja(1.42, PERFECTO * 1.52, 0.2, '#d8ffe9', { emisivo: '#8dffc8', intensidad: 1.8 }); base.add(medio); medio.position.y = alto(CENTRO) - PERFECTO * 0.76;
       kit.fusionar(base); marca.add(base);
       const cursor = kit.caja(1.5, 0.16, 0.18, '#fff5bf', { emisivo: '#fff3a0', intensidad: 2.2 }); marca.add(cursor);
       cursor.position.z = 0.16; marca.position.set(xP[i], 2.65, 1.7); escena.add(marca);
       const premio = kit.regalo(j.color, '#fff0a0', 0.48); escena.add(premio);
-      return { fase: i * 1.47 + 0.5, ceniza: 0, bonus: 0, puntosAltura: 0, resbaloso: 0, marca, cursor, premio, bot: kit.azar(150 + i * 19), accion: 0, tramo: 0 };
+      return { fase: i * 1.47 + 0.5, ceniza: 0, bonus: 0, puntosAltura: 0, resbaloso: 0, marca, cursor, premio, bot: kit.azar(150 + i * 19), usada: false, dentro: false, plan: null };
     });
 
     return {
-      prueba: { ver(j) { const e = estados[j.i]; return { franja: (Math.sin(e.fase) + 1) / 2 }; } },
-      pensar(j, dt, t) {
-        guia(ctx, 'Mantente en verde', j);
-        const e = estados[j.i];
-        const demoraBot = [0.4, 0.03, 0.01][Math.max(0, Math.min(2, ctx.nivel ?? 0))];
-        const u = (Math.sin(e.fase + demoraBot * (2.25 + j.i * 0.055)) + 1) / 2;
-        // Los bots esperan la franja verde; una pausa breve distinta les da ritmo propio.
-        e.accion -= dt;
-        const espera = [0.48, 0.58, 0.82, 0.67][j.i] * [1.25, 0.65, 0.1][nivel], ancho = [0.15, 0.28, 0.3][nivel];
-        if (e.accion <= 0 && u > 0.52 - ancho / 2 && u < 0.52 + ancho / 2) {
-          j.mando.a = true; e.accion = espera + e.bot() * 0.12;
-        } else if (e.accion <= 0 && u > 0.36 && u < 0.66 && e.bot() < 0.04) {
-          j.mando.b = true; e.accion = 1.5;
-        }
-        torpe(j, dt);
+      prueba: { ver(j) { const e = estados[j.i]; return { franja: (Math.sin(e.fase) + 1) / 2, ancho: ANCHO }; } },
+      // En cada pasada por lo verde, el bot decide si acierta, se apura o la deja ir
+      pensar(j, dt) {
+        const e = estados[j.i], u = (Math.sin(e.fase) + 1) / 2, d = enVerde(u);
+        if (d && !e.dentro) { const x = e.bot(); e.plan = x < BOT.perfecto ? 'perfecto' : x < BOT.acierta ? 'bien' : x < BOT.falla ? 'tarde' : null; e.falta = 0.04 + e.bot() * 0.1; }
+        e.falta -= dt;
+        if (e.plan === 'perfecto' ? Math.abs(u - CENTRO) < 0.03 : e.plan === 'bien' ? e.falta <= 0 : e.plan === 'tarde' && !d) { j.mando.a = true; e.plan = null; }
+        else if (!d && e.dentro && !e.bonus && e.bot() < 0.12) j.mando.b = true;
+        e.dentro = d;
       },
       update(dt, t, jugando) {
+        cierre.update(t);
         for (const f of fuegos) {
           f.t -= dt;
           if (f.t <= 0) { kit.estallido(escena, [f.x + (r() - 0.5) * 4, 11 + r() * 5, f.z], ['#ffbd4a', '#ff6179', '#7de4c0'][Math.floor(r() * 3)], 30, 7); f.t = 2.3 + r() * 2.8; }
         }
         // Con el teléfono parado se verían cortados: pasan al frente, a los lados de don Percy
-        const parado = ctx.camara.aspect < 1; duende.position.x = parado ? 3 : 18; duende.position.z = parado ? 14 : 10.5; viudita.position.x = parado ? -3 : -19.4; viudita.position.z = parado ? 14 : 5;
+        const parado = ctx.camara.aspect < 1; duende.position.x = parado ? 2 : 18; duende.position.z = parado ? 15.5 : 10.5; viudita.position.x = parado ? -2 : -19.4; viudita.position.z = parado ? 15.5 : 5;
         duende.position.y = Math.abs(Math.sin(t * 5)) * 0.35; duende.rotation.y = -0.35 + Math.sin(t * 2.5) * 0.3;
         viudita.position.y = 0.3 + Math.sin(t * 1.3) * 0.14; viudita.rotation.y = 0.45 + Math.sin(t * 0.6) * 0.25;
         gente.forEach((g, i) => { g.position.y = Math.max(0, Math.sin(t * 2 + i) - 0.25) * Math.abs(Math.sin(t * 9 + i)) * 0.7; });
         for (const j of jugadores) {
-          const e = estados[j.i], m = j.mando; e.fase += dt * (2.25 + j.i * 0.055);
+          const e = estados[j.i], m = j.mando; e.fase += dt * (RITMO + j.i * 0.02);
           const u = (Math.sin(e.fase) + 1) / 2;
-          e.cursor.position.y = -0.76 + u * 1.52;
-          e.marca.position.set(j.pos.x, j.pos.y + 2.85, j.pos.z);
+          if (!enVerde(u)) e.usada = false;
+          guia(ctx, enVerde(u) && !e.usada ? '¡Aprieta ahora!' : 'Espera lo verde', j);
+          e.cursor.position.y = alto(u) - 0.08; e.marca.scale.setScalar(ctx.verMarca?.(j.i) ? 1.7 : 0.9);
+          e.marca.position.set(j.pos.x, j.pos.y + (ctx.verMarca?.(j.i) ? 4.4 : 3.5), j.pos.z);
           e.premio.position.set(xP[j.i], posteH + 0.22, 0);
           if (jugando) {
-            if (m.b && e.ceniza <= 0) { e.ceniza = 0.8; e.bonus = 3; }
+            if (m.b && e.ceniza <= 0) { e.ceniza = 0.8; e.bonus = 3; ctx.flotante('Ceniza: tres trepadas fuertes', j.pos, '#e8d4c2'); }
             if (e.ceniza > 0) e.ceniza = Math.max(0, e.ceniza - dt);
             if (m.a && e.ceniza <= 0) {
-              if (u > 0.36 && u < 0.66) {
-                const perfecto = u > 0.485 && u < 0.535;
-                const sube = (perfecto ? 1.8 : 1.1) + (e.bonus > 0 ? 0.3 : 0);
+              if (enVerde(u)) { if (!e.usada) {
+                e.usada = true; const perfecto = Math.abs(u - CENTRO) < PERFECTO / 2;
+                const sube = (perfecto ? 2.5 : 1.7) + (e.bonus > 0 ? 0.6 : 0); if (perfecto) ctx.flotante('¡Perfecto!', j.pos, '#8dffc8');
                 j.pos.y = Math.min(posteH + 0.3, j.pos.y + sube); e.bonus = Math.max(0, e.bonus - 1);
                 const nuevo = Math.floor(j.pos.y / 3);
-                if (nuevo > e.puntosAltura) { const max = Math.max(...jugadores.map((k) => k.puntos)), min = Math.min(...jugadores.map((k) => k.puntos)); j.sumar(nuevo - e.puntosAltura + (j.puntos < max ? 1 : 0) + (j.puntos <= min ? [4, 2, 1][nivel] : 0)); e.puntosAltura = nuevo; ctx.flotante(`+${nuevo - e.puntosAltura || 1}`, j.pos, j.color); }
+                if (nuevo > e.puntosAltura) { const pts = cierre.puntos(nuevo - e.puntosAltura, t); j.sumar(pts); e.puntosAltura = nuevo; ctx.flotante(`+${pts} altura`, j.pos, j.color); }
                 if (j.pos.y >= posteH) {
-                  j.sumar(5); ctx.flotante('+5 premio', j.pos, '#ffd34f'); kit.estallido(escena, [xP[j.i], posteH, 0], '#ffd34f', 36, 6);
+                  const pts = cierre.puntos(5, t); j.sumar(pts); ctx.flotante(`+${pts} regalo`, j.pos, '#ffd34f'); kit.estallido(escena, [xP[j.i], posteH, 0], '#ffd34f', 36, 6);
                   j.pos.y = 0; e.puntosAltura = 0; e.resbaloso = Math.min(0.75, e.resbaloso + 0.12);
                 }
-              } else { j.pos.y = Math.max(0, j.pos.y - 1); e.bonus = Math.max(0, e.bonus - 1); }
+              } } else { j.pos.y = Math.max(0, j.pos.y - 1); e.bonus = Math.max(0, e.bonus - 1); ctx.flotante((CENTRO - u) * Math.cos(e.fase) > 0 ? 'Muy pronto' : 'Muy tarde', j.pos, '#ffb85c'); }
             } else if (!m.a && e.ceniza <= 0) j.pos.y = Math.max(0, j.pos.y - dt * (0.26 + e.resbaloso));
           } else j.pos.y = Math.max(0, j.pos.y - dt * 0.12);
           j.pos.x = xP[j.i]; j.pos.z = 1.7; j.vel.set(0, 0, 0);
           j.panda.animar(j.pos.y > 0.1 ? (m.a ? 'correr' : 'quieto') : 'quieto', dt, 0);
         }
-        ctx.camara.position.set(0, 9.3, Math.max(35, 19.5 / ctx.camara.aspect)); // más lejos en pantallas verticales
+        ctx.camara.position.set(0, 9.3, Math.max(35, 21.5 / ctx.camara.aspect)); // más lejos en pantallas verticales
         ctx.camara.lookAt(0, 7.6, 0);
       }
     };

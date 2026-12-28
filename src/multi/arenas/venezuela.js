@@ -1,14 +1,15 @@
 import { casaColonial, decorarVenezuela } from '../decorado.js';
 import { vidaVenezuela } from '../vida.js';
-import { crearTorpeza, guia } from '../ayudas.js';
+import { crearTorpeza, crearMarca, guia } from '../ayudas.js';
 // La patinata: vuelta navideña alrededor de una plaza caraqueña.
 const RX = 15, RZ = 9, CONTROLES = 8;
 
 export default {
   id: 'venezuela', pais: 'Venezuela', titulo: 'La patinata', lugar: [-67, 10],
   regla: 'Patina alrededor de la plaza y pasa por todos los arcos de globos.',
+  botones: ['Impulso', 'Saltar'],
   controles: { a: 'Impulso; se recarga en 1,5 s', b: 'Saltar' },
-  puntos: ['Pasa por los 8 arcos de globos en orden: 1 punto cada uno.', 'Quien completa primero la vuelta gana 2 puntos más.', 'Las hallacas te impulsan. Los charcos te hacen patinar.'],
+  puntos: ['Cada arco en orden vale 1.', 'La primera persona en cerrar vuelta gana +2.', 'Los charcos te hacen patinar.'],
   dato: 'En Caracas, las patinatas navideñas cierran calles para que la gente patine rumbo a las misas de aguinaldo.',
   segundos: 75, musica: 'gaita',
   crear(ctx) {
@@ -84,6 +85,7 @@ export default {
       return { cp: 0, sinControl: 0, impulso: 0, patin: 0, charco: 0, vuelta: 0, offset: (i - 1.5) * 0.28, error: 0 };
     });
     let primeroVuelta = -1;
+    const marcas = jugadores.map((j) => crearMarca(ctx, j, puntos[0].x, puntos[0].z, 0.9));
     const angulo = (x, z) => { let a = Math.atan2(z / RZ, x / RX); if (a < 0) a += Math.PI * 2; return a; };
     function resetear(j, e) {
       const p = puntos[(e.cp + CONTROLES - 1) % CONTROLES], a = ((e.cp + CONTROLES - 1) % CONTROLES) / CONTROLES * Math.PI * 2 - 0.12;
@@ -93,7 +95,7 @@ export default {
     return {
       prueba: { ver(j) { return { arco: puntos[estado[j.i].cp % CONTROLES], cp: estado[j.i].cp }; } },
       pensar(j, dt, t) {
-        guia(ctx, 'Sigue el arco brillante', j);
+        guia(ctx, hallacas.some((h) => h.activa && Math.hypot(j.pos.x - h.p.x, j.pos.z - h.p.z) < 4) ? 'Toma la hallaca' : 'Cruza el arco', j);
         const e = estado[j.i], m = j.mando, a = e.cp / CONTROLES * Math.PI * 2, tx = RX * Math.cos(a + 0.12) + e.offset, tz = RZ * Math.sin(a + 0.12);
         const dx = tx - j.pos.x, dz = tz - j.pos.z, d = Math.hypot(dx, dz);
         if (d > 0.5) { m.x = Math.max(-1, Math.min(1, dx / d)); m.y = Math.max(-1, Math.min(1, -dz / d)); }
@@ -106,7 +108,8 @@ export default {
         vida(t);
         for (const j of jugadores) {
           const e = estado[j.i], m = j.mando;
-          guia(ctx, `Sigue arco ${e.cp + 1}`, j);
+          guia(ctx, hallacas.some((h) => h.activa && Math.hypot(j.pos.x - h.p.x, j.pos.z - h.p.z) < 4) ? 'Toma la hallaca' : 'Cruza el arco', j);
+          const arco = puntos[e.cp % CONTROLES], marca = marcas[j.i]; marca.mover(arco.x, arco.z); marca.update(t);
           e.impulso = Math.max(0, e.impulso - dt); e.patin = Math.max(0, e.patin - dt); e.charco = Math.max(0, e.charco - dt);
           j.agarre = e.charco > 0 ? 0.65 : 2.1; j.velocidad = e.patin > 0 ? 5.5 : 9;
           if (jugando && j.aturdido <= 0) {
@@ -118,18 +121,18 @@ export default {
           if (jugando && cerca < 25 && cerca > 3.5) {
             const a = angulo(j.pos.x, j.pos.z), esperado = e.cp / CONTROLES * Math.PI * 2;
             let dif = Math.abs(a - esperado); dif = Math.min(dif, Math.PI * 2 - dif);
-            if (dif < 0.34) {
-              e.cp++; e.sinControl = 0; j.sumar(1); ctx.flotante('+1', j.pos, j.color); audio.efecto('moneda');
+            if (dif < (j.humano ? 0.35 : 0.34)) {
+              e.cp++; e.sinControl = 0; j.sumar(1); ctx.flotante('+1 arco', j.pos, j.color); audio.efecto('moneda');
               if (e.cp >= CONTROLES) {
                 e.cp = 0; e.vuelta++;
-                if (primeroVuelta !== e.vuelta) { primeroVuelta = e.vuelta; j.sumar(2); ctx.flotante('+2 ¡primero!', j.pos, '#ffc53d'); }
+                if (primeroVuelta !== e.vuelta) { primeroVuelta = e.vuelta; j.sumar(2); ctx.flotante('+2 primera vuelta', j.pos, '#ffc53d'); }
               }
             } else if (jugando) e.sinControl += dt;
           } else if (jugando) e.sinControl += dt;
           if (jugando && e.sinControl >= 8) { resetear(j, e); }
           if (jugando) for (const h of hallacas) {
             if (!h.activa) { h.espera -= dt; if (h.espera <= 0) { h.activa = true; h.g.visible = true; } }
-            else if (Math.hypot(j.pos.x - h.p.x, j.pos.z - h.p.z) < 1.15) {
+            else if (Math.hypot(j.pos.x - h.p.x, j.pos.z - h.p.z) < (j.humano ? 1.25 : 1.15)) {
               h.activa = false; h.espera = 4.5; h.g.visible = false; e.impulso = 0;
               j.vel.x += Math.sin(j.mira) * 8; j.vel.z += Math.cos(j.mira) * 8; ctx.flotante('¡Hallaca turbo!', j.pos, '#ffd36b'); audio.efecto('regalo');
             }
@@ -140,7 +143,7 @@ export default {
         }
         ctx.separar();
         ctx.camaraGrupo(dt, { angulo: 0, altura: 0.86, distancia: 0.72, min: 31, max: 37, centro: [0, 0, 0] });
-      }
+      }, dispose() { marcas.forEach((m) => m.quitar()); }
     };
   }
 };

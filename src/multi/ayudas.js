@@ -29,10 +29,29 @@ export function crearMarca(ctx, j, x, z, radio = 0.85) {
   const g = new ctx.THREE.Group();
   const aro = new ctx.THREE.Mesh(new ctx.THREE.RingGeometry(radio * 0.68, radio, 32), new ctx.THREE.MeshBasicMaterial({ color: j.color, transparent: true, opacity: 0.88, side: ctx.THREE.DoubleSide, depthWrite: false }));
   aro.rotation.x = -Math.PI / 2; aro.position.y = 0.06; g.add(aro);
-  const flecha = new ctx.THREE.Mesh(new ctx.THREE.ConeGeometry(0.22, 0.42, 4), new ctx.THREE.MeshBasicMaterial({ color: j.color, depthWrite: false }));
-  flecha.position.y = 0.55; g.add(flecha); g.position.set(x, 0, z); ctx.escena.add(g);
-  const visible = () => typeof ctx.verMarca === 'function' ? !!ctx.verMarca(j.i) : true;
-  return { g, update(t) { g.visible = visible(); aro.material.opacity = 0.72 + Math.sin(t * 4 + j.i) * 0.16; flecha.rotation.y = t * 0.8; }, mover(a, b) { g.position.set(a, 0, b); }, quitar() { g.removeFromParent(); } };
+  const flecha = new ctx.THREE.Mesh(new ctx.THREE.ConeGeometry(0.5, 0.9, 4), new ctx.THREE.MeshBasicMaterial({ color: j.color, depthTest: false, depthWrite: false, transparent: true }));
+  flecha.rotation.x = Math.PI; flecha.renderOrder = 5; flecha.position.y = 2.9; g.add(flecha); g.position.set(x, 0, z); ctx.escena.add(g);
+  let objetivo = null;
+  const visible = () => !!ctx.verMarca?.(j.i);
+  return { g, update(t) { g.visible = visible(); aro.material.opacity = 0.72 + Math.sin(t * 4 + j.i) * 0.16; flecha.position.y = 2.9 + Math.sin(t * 5) * 0.22; }, mover(a, b) { g.position.set(a, 0, b); },
+    // Va a la opción más cercana y se queda en ella mientras exista: solo cambia si otra está bastante más cerca
+    seguir(opciones, donde = (o) => o) {
+      const lejos = (o) => { const p = donde(o); return Math.hypot(p.x - j.pos.x, p.z - j.pos.z); };
+      let cerca = null, d = Infinity; for (const o of opciones) { const q = lejos(o); if (q < d) { d = q; cerca = o; } }
+      if (!cerca) return; if (!opciones.includes(objetivo) || lejos(objetivo) - d > 1.25) objetivo = cerca;
+      const p = donde(objetivo); g.position.set(p.x, 0, p.z);
+    }, quitar() { g.removeFromParent(); } };
 }
 
-export function guia(ctx, texto, j) { ctx.guia?.(texto, j.i); }
+export function guia(ctx, texto, j) { if (j.humano) ctx.guia?.(texto, j.i); }
+
+// Segundos de juego de verdad: "t" también cuenta lo que se tarda en leer las reglas
+export const jugado = (ctx, t) => ctx.jugado ?? t;
+
+export function crearCierre(ctx, segundos) {
+  let avisado = false;
+  return {
+    puntos(n, t) { return jugado(ctx, t) >= segundos - 15 ? n * 2 : n; },
+    update(t) { if (!avisado && jugado(ctx, t) >= segundos - 15) { ctx.hud?.aviso('Últimos 15 s: puntos dobles', 2); avisado = true; } }
+  };
+}

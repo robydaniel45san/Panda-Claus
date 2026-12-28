@@ -1,16 +1,17 @@
 import { decorarJapon } from '../decorado.js';
 import { vidaJapon } from '../vida.js';
-import { crearTorpeza, guia } from '../ayudas.js';
+import { crearTorpeza, crearMarca, guia, jugado } from '../ayudas.js';
 // Daruma-san ga koronda: avanza por la calle cuando Daruma mira al otro lado.
 export default {
   id: 'japon', pais: 'Japón', titulo: 'Daruma-san ga koronda', lugar: [139, 36],
   regla: 'Avanza cuando Daruma canta; si te pilla moviéndote, vuelves al inicio.',
+  botones: ['Saltar', 'Empujar'],
   controles: { a: 'Saltar', b: 'Empujar al que está cerca' },
-  puntos: ['Avanza solo mientras Daruma está de espaldas.', 'Cuando se da vuelta, suelta todo. Si te mueves, vuelves al inicio.', 'Cada cuarto de calle vale 1 punto. Llegar al pastel, 5.'],
+  puntos: ['Avanza cuando Daruma canta.', 'Suelta al girarse; si te pilla, reinicias.', 'Cada tramo: +1. Pastel: +5.', 'El último suma +1 por tramo.'],
   dato: 'En Japón, las iluminaciones de invierno llenan de luz azul y blanca las noches frías.',
   segundos: 70, musica: 'matsuri',
   crear(ctx) {
-    const torpe = crearTorpeza(ctx, { demora: [0.56, 0.32, 0.01], velocidad: [0.68, 0.82, 1], error: [0.28, 0.22, 0.01] });
+    const torpe = crearTorpeza(ctx, { demora: [0.37, 0.31, 0.01], velocidad: [0.84, 0.87, 1], error: [0.18, 0.15, 0.01] });
     const { THREE, escena, kit, jugadores, colisiones, audio, hud } = ctx;
     kit.vestir({ teja: '#26354c', nieve: '#eef4fb', madera: ['#5a3a30', '#6d463e', '#735044', '#a8733f'], ladrillo: '#9aa3b8' });
     kit.noche(escena, { arriba: '#101d49', abajo: '#6d6bb0', niebla: '#565a92', cerca: 42, lejos: 140, estrellas: 220, luna: false, nubes: 0.6, luz: '#ffe3c2', fuerza: 1.7, ambiente: '#a9b2f5', piso: '#5b4560', relleno: 1.35 });
@@ -66,19 +67,21 @@ export default {
     const estado = jugadores.map((j, i) => {
       j.poner((i - 1.5) * 1.45, 0, inicioZ + (i % 2) * 0.45, Math.PI);
       j.velocidad = 7.1; j.agarre = 10;
-      return { max: 0, ronda: 0, atrapado: 0, empuje: 0, cooldown: 0, aviso: 0, runa: 0 };
+      return { max: 0, ronda: 0, atrapado: 0, empuje: 0, cooldown: 0, aviso: 0, runa: 0, reversa: 0, pausaReversa: 0, ultimaVictima: -1 };
     });
-    let camZ = inicioZ + 9, fase = 'canta', relojFase = 1.3, silaba = 0, siguiente = 0.38;
+    const marcas = jugadores.map((j) => crearMarca(ctx, j, j.pos.x, metaZ, 0.9));
+    let camZ = inicioZ + 9, fase = 'canta', relojFase = 1.3, silaba = 0, siguiente = 0.38, avisoCambio = false;
     const silabas = ['Da', 'ru', 'ma', 'san', 'ga', 'ko', 'ron', 'da'];
     function nuevaFase() {
       // 0 canta con Daruma de espaldas; 1 mira y comprueba movimiento.
       if (fase === 'canta') { fase = 'mira'; relojFase = 1.2 + random() * 0.8; hud.aviso('¡Daruma se da vuelta!', 0.8); }
       else { fase = 'canta'; relojFase = 1.35 + random() * 1.05; silaba = 0; siguiente = 0.22; }
+      avisoCambio = false;
     }
     function reiniciar(j, e, porAtrapado = false) {
       j.poner((j.i - 1.5) * 1.45, 0, inicioZ + (j.i % 2) * 0.45, Math.PI);
       e.max = 0; e.ronda = 0; e.atrapado = porAtrapado ? 0.75 : 0;
-      if (porAtrapado) { j.modo = 'saltar'; j.empujar((j.i % 2 ? 1 : -1) * 2.4, 5.2, 1.2, 0.28); hud.aviso(`${j.nombre}: ¡te pilló!`, 1); audio.efecto('error'); }
+      if (porAtrapado) { j.modo = 'saltar'; j.empujar((j.i % 2 ? 1 : -1) * 2.4, 5.2, 1.2, 0.28); ctx.flotante('¡Te pilló! Al inicio', j.pos, '#ff9d71'); audio.efecto('error'); }
     }
     return {
       prueba: { ver() { return { canta: fase === 'canta', mira: fase === 'mira' }; } },
@@ -88,15 +91,20 @@ export default {
         const puede = fase === 'canta' && e.atrapado <= 0;
         if (puede) {
           const nervio = Math.sin(t * 1.7 + j.i * 3) > 0.77;
-          const nivel = Math.max(0, Math.min(2, ctx.nivel ?? 0)), fuerza = j.i === 0 ? [1.2, 1.1, 1][nivel] : [0.86, 0.95, 1][nivel]; m.y = (nervio ? 0.24 : 0.82) * fuerza;
+          m.y = nervio ? 0.24 : 0.82;
           if (random() < dt * 0.16) m.a = true;
           if (random() < dt * 0.025 && e.cooldown <= 0) { m.b = true; e.cooldown = 3; }
+        } else if ((ctx.nivel ?? 0) === 0 && fase === 'mira' && e.atrapado <= 0) {
+          e.pausaReversa -= dt; e.reversa = Math.max(0, e.reversa - dt);
+          if (e.pausaReversa <= 0 && random() < dt * 0.15) { e.reversa = 0.18; e.pausaReversa = 1.4 + random() * 1.8; }
+          if (e.reversa > 0) m.y = -0.3;
         }
         torpe(j, dt);
       },
       update(dt, t, jugando) {
         vida(t);
         if (jugando) {
+          if (fase === 'canta' && relojFase <= 0.9 && !avisoCambio) { hud.aviso('¡Daruma se voltea pronto!', 1); avisoCambio = true; }
           relojFase -= dt;
           if (fase === 'canta') {
             siguiente -= dt;
@@ -109,30 +117,33 @@ export default {
         }
         for (const j of jugadores) {
           const e = estado[j.i], m = j.mando, x0 = j.pos.x, z0 = j.pos.z;
+          guia(ctx, fase === 'canta' ? 'Avanza cuando canta' : 'Suelta todo', j);
+          marcas[j.i].mover(j.pos.x, metaZ); marcas[j.i].update(t);
           e.atrapado = Math.max(0, e.atrapado - dt); e.cooldown = Math.max(0, e.cooldown - dt);
           if (jugando && j.aturdido <= 0) {
-            if (m.b && e.cooldown <= 0) {
+            if (jugado(ctx, t) >= 8 && m.b && e.cooldown <= 0) {
               e.cooldown = 1.1;
-              for (const k of jugadores) if (k !== j && Math.hypot(k.pos.x - j.pos.x, k.pos.z - j.pos.z) < 1.65) {
+              for (const k of jugadores) if (k !== j && (j.humano || (ctx.nivel ?? 0) !== 0 || k.i !== e.ultimaVictima) && Math.hypot(k.pos.x - j.pos.x, k.pos.z - j.pos.z) < 1.65) {
                 const dx = k.pos.x - j.pos.x || (k.i % 2 ? 1 : -1), dz = k.pos.z - j.pos.z;
-                k.empujar(Math.sign(dx) * 2.2, 2.8, Math.sign(dz || 0.1) * 1.5, 0.35);
+                e.ultimaVictima = k.i;
+                k.empujar(Math.sign(dx) * 2.2, 2.8, Math.sign(dz || 0.1) * 1.5, 0.35); ctx.flotante('Empujón de panda', k.pos, j.color);
               }
               audio.efecto('golpe');
             }
             if (m.a) j.saltar();
           }
-          const nivel = Math.max(0, Math.min(2, ctx.nivel ?? 0)), talento = j.i === 0 ? [1, 1, 1][nivel] : [0.84, 1, 1][nivel]; j.velocidad = e.atrapado > 0 ? 0 : 7.1 * talento;
+          j.velocidad = e.atrapado > 0 ? 0 : 7.1;
           j.mover(dt, colisiones);
-          if (jugando && fase === 'mira' && e.atrapado <= 0) {
+          if (jugando && jugado(ctx, t) >= 8 && fase === 'mira' && e.atrapado <= 0) {
             // El margen inicial perdona el movimiento residual del giro.
             const trans = relojFase;
-            if (trans < 1.2 - 0.25 && Math.hypot(j.pos.x - x0, j.pos.z - z0) > 0.075) reiniciar(j, e, true);
+            if (trans < 1.2 - 0.25 && Math.hypot(j.pos.x - x0, j.pos.z - z0) > 0.075) { reiniciar(j, e, true); }
           }
           const avance = Math.max(0, Math.min(1, (inicioZ - j.pos.z) / largo));
           const cuartos = Math.floor(avance * 4 + 1e-5);
-          if (jugando && cuartos > e.max) { const sube = cuartos - e.max, max = Math.max(...jugadores.map((k) => k.puntos)), min = Math.min(...jugadores.map((k) => k.puntos)), nivel = Math.max(0, Math.min(2, ctx.nivel ?? 0)); j.sumar(sube + (j.puntos < max ? 1 : 0) + (j.puntos <= min ? [4, 2, 1][nivel] : 0)); e.max = cuartos; ctx.flotante('+1', j.pos, j.color); }
+          if (jugando && cuartos > e.max) { const min = Math.min(...jugadores.map((k) => k.puntos)), base = cuartos - e.max, bono = j.puntos <= min ? 1 : 0, sube = base + bono; j.sumar(sube); e.max = cuartos; ctx.flotante(`+${sube} avance${bono ? ' remontada' : ''}`, j.pos, j.color); }
           if (jugando && j.pos.z <= metaZ + 0.8) {
-            const min = Math.min(...jugadores.map((k) => k.puntos)), rezago = j.puntos <= min ? [4, 1, 0][Math.max(0, Math.min(2, ctx.nivel ?? 0))] : 0, premio = 5 + rezago;
+            const premio = 5;
             j.sumar(premio); ctx.flotante(`+${premio} pastel`, j.pos, '#ffb6c8'); audio.efecto('regalo');
             reiniciar(j, e); hud.aviso(`${j.nombre}: ¡pastel de fresas!`, 1);
           }
@@ -143,7 +154,7 @@ export default {
         let atras = -99; for (const j of jugadores) if (j.humano) atras = Math.max(atras, j.pos.z); if (atras < -90) atras = inicioZ;
         camZ += (atras + 9 - camZ) * Math.min(1, dt * 3);
         ctx.camara.position.set(0, 6.6, camZ); ctx.camara.lookAt(0, 1.6, camZ - 17);
-      }
+      }, dispose() { marcas.forEach((m) => m.quitar()); }
     };
   }
 };

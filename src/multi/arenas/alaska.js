@@ -1,18 +1,19 @@
 import { decorarAlaska } from '../decorado.js';
 import { vidaAlaska } from '../vida.js';
-import { crearTorpeza, guia } from '../ayudas.js';
+import { crearTorpeza, crearMarca, guia, jugado } from '../ayudas.js';
 // Alaska: guerra de bolas de nieve bajo la aurora.
 const R = 11.5, CARGA = 3;
 
 export default {
   id: 'alaska', pais: 'Alaska', titulo: 'Guerra de nieve', lugar: [-150, 64],
   regla: 'Dale con bolas de nieve a los demás. Si le das a quien va primero, vale doble.',
+  botones: ['Lanzar', 'Esquivar'],
   controles: { a: 'Lanzar; mantén para llegar más lejos', b: 'Tirarte de panza para esquivar' },
   puntos: ['Cada bola que acierta vale 1 punto. Al que va primero, 2.', 'Llevas hasta 3 bolas y recuperas una por segundo.', 'Los muros de nieve te cubren.'],
   dato: 'En North Pole, Alaska, las calles tienen nombres navideños y los postes parecen bastones de caramelo.',
   segundos: 60, musica: 'nieve',
   crear(ctx) {
-    const torpe = crearTorpeza(ctx, { demora: [0.38, 0.24, 0.02], velocidad: [0.72, 0.82, 1], error: [0.22, 0.26, 0.01] });
+    const torpe = crearTorpeza(ctx, { demora: [0.46, 0.38, 0.02], velocidad: [0.7, 0.74, 1], error: [0.3, 0.3, 0.01] });
     const { THREE, escena, kit, audio, jugadores, colisiones } = ctx, C = kit.COLORES;
     kit.vestir({ nieve: ['#eaf2fa', '#dbe8f4', '#dfeaf5'], madera: ['#5b3a22', '#6d4529', '#7a4b2a', '#4a2c18'], ladrillo: '#8a5a4a' });
     kit.noche(escena, { arriba: '#081230', abajo: '#1f5a6b', niebla: '#2b5870', cerca: 38, lejos: 135, nubes: 0.25, aurora: '#2fe39a', luz: '#fff0d8', fuerza: 1.9, ambiente: '#a9c4ff', piso: '#5d6f92', relleno: 1.25 });
@@ -79,9 +80,10 @@ export default {
       j.poner(Math.cos(a) * 8, 0, Math.sin(a) * 8, Math.atan2(-Math.cos(a), -Math.sin(a)));
       j.agarre = 7;
       const b = kit.esfera(0.24, '#ffffff'); b.visible = false; escena.add(b);
-      return { bola: b, balas: CARGA, recarga: 0, fuerza: -1, rodar: 0, pausa: 0, ruta: new THREE.Vector3(), cambio: 0, objetivo: null, gatillo: 1 + r() };
+      return { bola: b, balas: CARGA, recarga: 0, fuerza: -1, rodar: 0, pausa: 0, ruta: new THREE.Vector3(), cambio: 0, objetivo: null, ultimoObjetivo: -1, gatillo: 1 + r() };
     });
     const lider = () => { const m = Math.max(...jugadores.map((j) => j.puntos)); return m > 0 ? jugadores.filter((j) => j.puntos === m) : []; };
+    const marcas = jugadores.map((j) => crearMarca(ctx, j, j.pos.x, j.pos.z, 0.9));
     const d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
     function lanzar(j, e) {
@@ -95,14 +97,16 @@ export default {
     }
 
     return {
+      prueba: { ver() { return { bolas: bolas.filter((b) => b.m.visible).map((b) => ({ x: b.m.position.x, z: b.m.position.z })) }; } },
       pensar(j, dt, t) {
-        guia(ctx, 'Apunta al primero', j);
         const e = estado[j.i], m = j.mando;
         e.cambio -= dt;
         if (e.cambio <= 0 || !e.objetivo) {
           e.cambio = 0.8 + botAzar[j.i]() * 1.2;
-          const otros = jugadores.filter((k) => k !== j).sort((a, b) => d2(a.pos, j.pos) - d2(b.pos, j.pos));
+          let otros = jugadores.filter((k) => k !== j).sort((a, b) => d2(a.pos, j.pos) - d2(b.pos, j.pos));
+          if ((ctx.nivel ?? 0) === 0 && otros.length > 1 && otros[0].i === e.ultimoObjetivo) otros = [otros[1], ...otros.slice(2), otros[0]];
           const ra = botAzar[j.i](); e.objetivo = ra < 0.7 ? otros[0] : otros[(ra * 3) | 0];
+          e.ultimoObjetivo = e.objetivo.i;
           const a = botAzar[j.i]() * 6.28, d = 4 + botAzar[j.i]() * 3; e.ruta.set(e.objetivo.pos.x + Math.cos(a) * d, 0, e.objetivo.pos.z + Math.sin(a) * d).clampLength(0, R - 1);
         }
         e.gatillo -= dt;
@@ -123,7 +127,9 @@ export default {
         const primeros = lider();
         for (const j of jugadores) {
           const e = estado[j.i], m = j.mando;
-          guia(ctx, 'Apunta al primero', j);
+          const viene = bolas.some((b) => b.m.visible && b.de !== j && Math.hypot(b.m.position.x - j.pos.x, b.m.position.z - j.pos.z) < 4);
+          guia(ctx, viene ? '¡Esquiva la bola!' : e.fuerza >= 0 ? 'Suelta para lanzar' : e.balas > 0 ? 'Mantén para cargar' : 'Espera otra bola', j);
+          const otros = jugadores.filter((k) => k !== j), tope = Math.max(...otros.map((k) => k.puntos)), marca = marcas[j.i]; marca.seguir(otros.filter((k) => k.puntos === tope), (k) => k.pos); marca.update(t);
           e.pausa -= dt; e.rodar -= dt;
           if (e.balas < CARGA && (e.recarga -= dt) <= 0) { e.balas++; e.recarga = 1; }
           if (jugando && j.aturdido <= 0) {
@@ -145,19 +151,19 @@ export default {
           b.t += dt; b.v.y -= 9 * dt; b.m.position.addScaledVector(b.v, dt); const p = b.m.position;
           let fin = p.y < 0.1 || b.t > 3;
           for (const j of jugadores) {
-            if (j === b.de || fin || Math.hypot(p.x - j.pos.x, p.z - j.pos.z) > 0.78 || p.y < j.pos.y || p.y > j.pos.y + 2.1) continue;
+            if (j === b.de || fin || Math.hypot(p.x - j.pos.x, p.z - j.pos.z) > (j.humano ? 1.15 : 0.78) || p.y < j.pos.y || p.y > j.pos.y + 2.1) continue;
             if (estado[j.i].rodar > 0.6) continue;
             fin = true;
-            if (j.aturdido > 0 || !jugando) continue;
-            const n = (primeros.includes(j) && !primeros.includes(b.de) ? 2 : 1) + (b.de.puntos <= Math.min(...jugadores.map((k) => k.puntos)) ? 1 : 0);
-            b.de.sumar(n); j.empujar(b.v.x * 0.35, 3.5, b.v.z * 0.35, 0.75); audio.efecto('golpe');
-            ctx.flotante(n > 1 ? '+2 ¡al primero!' : '+1', j.pos, b.de.color); kit.estallido(escena, p, '#ffffff', 26, 4);
+            if (j.aturdido > 0 || !jugando || jugado(ctx, t) < 8) continue;
+            const n = primeros.includes(j) && !primeros.includes(b.de) ? 2 : 1;
+            b.de.sumar(n); estado[b.de.i].ultimoObjetivo = j.i; j.empujar(b.v.x * 0.35, 3.5, b.v.z * 0.35, 0.75); audio.efecto('golpe');
+            ctx.flotante(n > 1 ? '+2 golpe al primero' : '+1 golpe', j.pos, b.de.color); kit.estallido(escena, p, '#ffffff', 26, 4);
           }
           if (!fin) for (let i = 1; i < colisiones.length; i++) if (colisiones[i].containsPoint(p)) { fin = true; kit.estallido(escena, p, '#ffffff', 8, 2); break; }
           if (fin) b.m.visible = false;
         }
         ctx.camaraGrupo(dt, { altura: 0.66, distancia: 1.05, min: 14, max: 24, centro: [0, 0, -0.5] });
-      }
+      }, dispose() { marcas.forEach((m) => m.quitar()); }
     };
   }
 };
