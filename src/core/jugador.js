@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { crearPanda } from './personajes.js';
 
 const GRAVEDAD = 22;
-const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), rayo = new THREE.Ray(), choque = new THREE.Vector3();
+const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), rayo = new THREE.Ray(), choque = new THREE.Vector3(), bulto = new THREE.Box3();
 
 export class Jugador {
   constructor(ctx, { pos = [0, 0, 0], traje = false, camara = {} } = {}) {
@@ -23,6 +23,8 @@ export class Jugador {
     this.distancia = camara.distancia ?? 7; this.alturaCamara = camara.altura ?? 3.2;
     this.coyote = 0; this.memoriaSalto = 0; this.empuje = 0;
     this.primera = true;
+    this.camaraSola = 0.45; // cuánto gira sola la cámara al caminar de costado. 0 la deja fija
+    this.sinArrastre = 9; this.pisada = 0; this.giroMeta = null;
   }
 
   teletransportar(x, y, z) { this.pos.set(x, y, z); this.vel.set(0, 0, 0); this.primera = true; }
@@ -59,6 +61,22 @@ export class Jugador {
     this.inclinacion = THREE.MathUtils.clamp(this.inclinacion + input.arrastreY * 0.012, -1.8, 4);
 
     const ex = libre ? input.ejeX : 0, ey = libre ? input.ejeY : 0;
+    this.sinArrastre = input.arrastreX || input.arrastreY ? 0 : this.sinArrastre + dt;
+    // "Mirar" lleva la cámara hacia el objetivo o, si no hay, detrás de Panda
+    if (libre && input.pulsado('centrar')) {
+      const m = this.ctx.hud?.meta, g = this.panda.grupo.rotation.y;
+      this.giroMeta = m ? Math.atan2(this.pos.x - m.x, this.pos.z - m.z) : g + Math.PI; this.inclinacion = 0;
+    }
+    if (input.arrastreX) this.giroMeta = null;
+    if (this.giroMeta != null) {
+      const d = this.giroMeta - this.giroCamara, falta = Math.atan2(Math.sin(d), Math.cos(d));
+      this.giroCamara += falta * Math.min(1, dt * 9); if (Math.abs(falta) < 0.02) this.giroMeta = null;
+    }
+    // La cámara se acomoda sola al doblar. En el celular más, porque no hay otra forma de girarla; en el aire casi nada, para no arruinar un salto.
+    if (this.camaraSola && this.seguirCamara && this.giroMeta == null && Math.abs(ex) > 0.2) {
+      if (input.tactil) this.giroCamara -= ex * 1.2 * (this.enSuelo ? 1 : 0.3) * dt;
+      else if (this.sinArrastre > (input.libre ? 3.5 : 1.2) && ey > -0.3) this.giroCamara -= ex * this.camaraSola * dt;
+    }
     const s = Math.sin(this.giroCamara), c = Math.cos(this.giroCamara);
     const max = input.sostenido('correr') ? this.velocidadCorrer : this.velocidad;
     const largo = Math.max(1, Math.hypot(ex, ey));
@@ -75,7 +93,7 @@ export class Jugador {
     }
     this.vel.y = Math.max(-26, this.vel.y - GRAVEDAD * dt);
 
-    const estabaEnSuelo = this.enSuelo;
+    const estabaEnSuelo = this.enSuelo, caia = this.vel.y;
     this.enSuelo = estabaEnSuelo;
     this.moverEje('x', this.vel.x * dt);
     this.moverEje('z', this.vel.z * dt);
@@ -83,6 +101,9 @@ export class Jugador {
     this.moverEje('y', this.vel.y * dt);
 
     const rapidez = Math.hypot(this.vel.x, this.vel.z);
+    if (this.enSuelo && !estabaEnSuelo && caia < -6) { audio.efecto('aterriza'); this.ctx.kit?.estallido(this.ctx.escena, this.pos, '#cfd6dc', 5, 1.6); }
+    // Un paso cada 1.9 m
+    if (this.enSuelo && rapidez > 1.5 && (this.pisada += rapidez * dt) > 1.9) { this.pisada = 0; audio.efecto('paso'); }
     if (rapidez > 0.4 && this.empuje <= 0) {
       const g = this.panda.grupo, meta = Math.atan2(this.vel.x, this.vel.z);
       let dif = meta - g.rotation.y; dif = Math.atan2(Math.sin(dif), Math.cos(dif));
@@ -100,10 +121,13 @@ export class Jugador {
     let tope = v2.length();
     rayo.origin.copy(v1); rayo.direction.copy(v2).normalize();
     for (const b of this.colisiones) {
-      if (rayo.intersectBox(b, choque)) { const k = choque.distanceTo(v1) - 0.3; if (k > 0.2 && k < tope) tope = k; }
+      // Con margen a los costados: si no, medio mueble queda delante aunque la línea justa esté libre
+      bulto.copy(b).expandByScalar(0.32); if (bulto.containsPoint(v1)) bulto.copy(b);
+      if (rayo.intersectBox(bulto, choque)) { const k = choque.distanceTo(v1) - 0.1; if (k > 0.2 && k < tope) tope = k; }
     }
+    const tapada = tope < cam.position.distanceTo(v1) - 0.2;
     v2.setLength(Math.max(1.6, tope)).add(v1);
-    if (this.primera) { cam.position.copy(v2); this.primera = false; } else cam.position.lerp(v2, 1 - Math.exp(-dt * 9));
+    if (this.primera) { cam.position.copy(v2); this.primera = false; } else cam.position.lerp(v2, 1 - Math.exp(-dt * (tapada ? 18 : 9 + 17 * Math.max(0, 1 - this.sinArrastre * 2))));
     cam.lookAt(v1);
   }
 }

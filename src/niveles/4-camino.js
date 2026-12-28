@@ -3,7 +3,7 @@
 //   despegue 0..-45 | mercado -55..-95 | feria -105..-145 | obra -155..-200 | la cuadra -210..-256
 const CRUCES = [-50, -100, -150, -205];
 const META = -255.4;          // z donde se gana
-const DURACION = 120;         // segundos reales entre las 23:40 y las 23:59
+const SEGUNDOS = 120;         // segundos reales entre las 23:40 y las 23:59, en dificultad normal
 const BORDE = 9.8;            // medio ancho por donde se puede caminar
 const PISO = 0.05;
 const MEDIO_CRUCE = 5.2;
@@ -25,14 +25,13 @@ const MURALES = [
 ];
 const TIENDAS = ['CUÑAPÉS\nLA COMADRE', 'FERRETERÍA\nEL TORNILLO FELIZ', 'PULPERÍA\nLA YAPA', 'FARMACIA\nYA CASITO', 'SALTEÑAS\nEL REPULGUE', 'PELUQUERÍA\nTIJERA LOCA', 'INTERNET\nLA ARROBA', 'SOMÓ HELADO\nDON FRÍO'];
 
-let vieneDeFallar = false; // al reintentar, la introducción es de una sola línea
-
 import { modelo, cargarInstancias } from '../modelos/modelos.js';
 import { vestirAvenida } from './comun/ambiente.js';
 
 export default {
   id: 'camino',
   titulo: 'Camino a casa',
+  metas: ['Llega antes de las 23:59', 'Que no te choque ningún micro', 'Llega antes de las 23:50'],
   ayuda: { titulo: 'Camino a casa', meta: 'Llega a casa a pie antes de las 23:59.',
     teclas: [['Moverte', 'W A S D'], ['Correr', 'Shift'], ['Saltar', 'Espacio'], ['Girar la cámara', 'Mouse']],
     puntos: ['En los cruces, espera la luz verde: los micros no frenan.', 'Pasa junto a los vecinos que te saludan. Cada uno te ayuda con algo.', 'Los charcos y los tropiezos te hacen más lento.'] },
@@ -41,7 +40,7 @@ export default {
     const { THREE, escena, camara, hud, audio, kit, estado } = ctx;
     const { caja, cilindro, esfera, colision, fusionar, letrero, COLORES } = kit;
     const azar = kit.azar(2412);
-    const corto = vieneDeFallar; vieneDeFallar = false;
+    const corto = ctx.reintento, DURACION = SEGUNDOS * ctx.dificultad.tiempo;
     const grupo = (...h) => { const x = new THREE.Group(); if (h.length) x.add(...h); return x; };
     const poner = (padre, o, x, y, z, ry = 0) => { o.position.set(x, y, z); o.rotation.y = ry; padre.add(o); return o; };
     const brillo = (c, intensidad = 1.8) => ({ emisivo: c, intensidad, sombra: false });
@@ -406,7 +405,7 @@ export default {
               jugador.empujar(l.dir * 5, 5, p.z >= l.z ? 8 : -8);
               audio.efecto('choque'); audio.efecto('golpe');
               kit.estallido(escena, p, COLORES.dorado, 16, 4);
-              hud.aviso(['¡Uy! ¡Mire por dónde va, Papá Noel!', '¡Subí o bajá, pero no te quedés ahí!', 'El micro ni frenó. Clásico.'][golpes++ % 3], 2);
+              hud.aviso(['¡Uy! ¡Mire por dónde va, Papá Noel!', '¡Subí o bajá, pero no te quedés ahí!', 'El micro ni frenó. Clásico.'][golpes++ % 3], 2); hud.destello(); pasado += 3 * (ctx.dificultad.golpe - 1);
             }
           }
         }
@@ -499,11 +498,19 @@ export default {
     }
 
     // ---------- Partida ----------
+    let guardado = ctx.punto?.cruce ?? -1;
     let fase = 'espera', corriendo = false, pasado = 0, reloj = 0, minuto = -1, golpes = 0, chapoteo = 0, ultimaHora = false, mensaje = 0, vivo = true;
-    const recados = [[-60, 'Mamá: Tu papá ya está probando la picana. Apurate.'], [-116, 'Mamá: ¿Te acordás, hijito? Un paso más. Solo uno más.'], [-196, 'Mamá: Tu hermanita está mirando por la ventana.']];
-    jugador.activo = false; jugador.seguirCamara = false; jugador.primera = false;
+    const recados = [[-60, 'Mamá: Tu papá ya le está entrando a la picana. Apurate, puej.'], [-116, 'Mamá: ¿Te acordás, hijito? Un paso más. Solo uno más.'], [-196, 'Mamá: Tu hermanita sigue en la ventana. No se duerme la peladinga.']];
+    jugador.activo = false; jugador.seguirCamara = false; jugador.primera = false; jugador.camaraSola = 0; // la avenida es recta: esquivar no gira la cámara
     jugador.panda.grupo.rotation.y = 2.5;
     camara.position.set(5.2, 2.7, -9.5); camara.lookAt(-1, 1.3, -1);
+    if (ctx.punto) { // sigue después del último cruce, siempre con tiempo suficiente para llegar
+      const z = CRUCES[guardado] - 7.6; jugador.teletransportar(0, PISO, z); jugador.panda.grupo.rotation.y = Math.PI;
+      pasado = Math.min(ctx.punto.pasado, DURACION * (0.9 - 0.75 * (1 + z / -META))); golpes = ctx.punto.golpes | 0; botas = !!ctx.punto.botas;
+      while (mensaje < recados.length && z < recados[mensaje][0]) mensaje++;
+      for (const v of vecinos) if (v.z > z) v.listo = v.saludado = true;
+      camara.position.set(3, 3, z + 6); camara.lookAt(0, 1.3, z);
+    }
     hud.reloj('23:40'); audio.musica('camino');
 
     async function empezar() {
@@ -518,17 +525,17 @@ export default {
       if (!vivo) return;
       fase = 'correr'; corriendo = true;
       jugador.activo = true; jugador.seguirCamara = true;
-      hud.objetivo('Llega a casa antes de las 23:59. Corre con Shift y salta con Espacio.');
+      hud.objetivo(`Llega a casa antes de las 23:59. ${ctx.input.tactil ? 'Lleva la palanca al tope para correr.' : 'Corre con Shift y salta con Espacio.'}`);
     }
     async function llegar() {
       fase = 'fin'; corriendo = false; jugador.activo = false;
       hud.quitar('turbo'); hud.objetivo(null);
       audio.efecto('campana'); kit.estallido(escena, [0, 5, -256.5], COLORES.dorado, 40, 7);
       await hud.dialogo([{ quien: 'Panda', texto: 'Llegué, mamá. Huelo a micro, pero llegué.' }]);
-      if (vivo) ctx.completar();
+      if (vivo) ctx.completar({ metas: [true, golpes === 0, minuto < 50], datos: [['Hora de llegada', `23:${minuto}`], ['Choques', `${golpes}`]] });
     }
     function perder() {
-      fase = 'fin'; corriendo = false; jugador.activo = false; vieneDeFallar = true;
+      fase = 'fin'; corriendo = false; jugador.activo = false;
       ctx.fallar(jugador.pos.z < -210 ? 'Faltaba media cuadra. Mamá tapó tu plato con otro plato, por si acaso. ¡Dale de nuevo!' : 'Dieron las 23:59 y sigues en la calle. La picana se enfría, pero mamá la vuelve a calentar. ¡Otra vez!');
     }
 
@@ -587,14 +594,16 @@ export default {
       if (!corriendo) return;
       pasado += dt;
       const m = 40 + Math.floor((19 * pasado) / DURACION);
-      if (m !== minuto) { minuto = m; hud.reloj(`23:${Math.min(59, m)}`); }
+      if (m !== minuto) { minuto = m; hud.reloj(`23:${Math.min(59, m)}`, m >= 55); }
       if (!ultimaHora && m >= 55) { ultimaHora = true; audio.efecto('campana'); hud.aviso('¡Las 23:55! ¡Ya están poniendo la mesa!', 2.4); }
       hud.barra('casa', 'A casa', avance);
-      if (mensaje < recados.length && p.z < recados[mensaje][0]) hud.aviso(recados[mensaje++][1], 3);
+      if (mensaje < recados.length && p.z < recados[mensaje][0]) hud.mensaje('Mamá', recados[mensaje++][1].slice(6));
+      if (guardado + 1 < CRUCES.length && p.z < CRUCES[guardado + 1] - 7.4 && p.y < 0.5) ctx.guardarPunto({ cruce: ++guardado, pasado, golpes, botas });
       if (p.z < META) llegar(); else if (pasado >= DURACION) perder();
     }
 
     return {
+      desde: jugador.pos,
       update,
       dispose() { vivo = false; for (const m of [...copias, ...copiasCono, humo]) m.dispose(); }
     };

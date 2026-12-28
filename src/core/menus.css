@@ -1,0 +1,54 @@
+.cabecera { display: flex; justify-content: space-between; align-items: end; gap: 20px; margin-bottom: 20px; }
+.cabecera .antes { margin: 0 0 4px; color: var(--dorado); }
+.cabecera .total { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 700; }
+.estrella { display: inline-block; width: 22px; height: 22px; flex: none; }
+.estrella svg { display: block; width: 100%; height: 100%; fill: none; stroke: #5b6875; stroke-width: .9; stroke-linejoin: round; }
+.estrella.llena svg { fill: var(--dorado); stroke: var(--dorado); }
+.estrella.nueva { animation: gana .5s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes gana { from { transform: scale(0) rotate(-90deg); } 70% { transform: scale(1.35); } }
+.solo-lector { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.metas { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 10px; }
+.metas li { position: relative; display: flex; align-items: center; gap: 12px; color: var(--tenue); }
+.metas .lograda { color: var(--claro); }
+
+#capitulos .hoja { width: min(1060px, 100%); }
+.lista-capitulos { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.capitulo-boton { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 238px; padding: 18px 18px 17px; border-radius: 26px 30px 24px 31px; text-align: left; color: var(--claro); font-weight: 500; line-height: 1.3; background: linear-gradient(0deg, var(--piso) 0 58px, var(--cielo) 58px); }
+.capitulo-boton:hover, .capitulo-boton:focus-visible { background: linear-gradient(0deg, var(--piso) 0 66px, var(--cielo) 66px); }
+.capitulo-boton .hora { font-family: var(--fija); font-size: 26px; font-weight: 700; color: var(--dorado); font-variant-numeric: tabular-nums; }
+.capitulo-boton strong { font-size: 19px; line-height: 1.2; }
+.capitulo-boton .lugar { font-size: 15px; color: #d6dde3; }
+.fila-estrellas { display: flex; gap: 6px; margin-top: auto; font-size: 15px; font-weight: 700; color: #fff; }
+.fila-estrellas .estrella svg { stroke: rgb(255 255 255 / .75); } .fila-estrellas .estrella.llena svg { stroke: var(--dorado); }
+.cap-oficina { --cielo: #1d3a4a; --piso: #8a5a34; } .cap-azotea { --cielo: #232a5c; --piso: #9c4526; } .cap-vuelo { --cielo: #5b2a78; --piso: #2a2f78; } .cap-camino { --cielo: #5a2440; --piso: #343b46; } .cap-cena { --cielo: #6b2a22; --piso: #b0533a; }
+.capitulo-boton:disabled { cursor: default; color: var(--tenue); background: #171d26; } .capitulo-boton:disabled .hora { color: #6d7985; } .capitulo-boton:disabled .lugar { color: var(--tenue); } .capitulo-boton:disabled .fila-estrellas { display: none; }
+
+#opciones { z-index: 5; }
+#opciones .hoja { width: min(780px, 100%); }
+.ajustes { display: grid; }
+.ajuste { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 390px); align-items: center; gap: 4px 24px; min-height: 48px; padding: 5px 0; border-top: 1px solid var(--linea); }
+.ajuste-nombre span, .ajuste-nombre small { display: block; }
+.ajuste-nombre small { font-size: 14px; line-height: 1.35; color: var(--tenue); } .ajuste-nombre small:empty { display: none; }
+.ajuste:has(output) { grid-template-columns: minmax(0, 1fr) minmax(0, 310px) 64px; gap: 16px; }
+.ajuste output { text-align: right; font-size: 16px; font-variant-numeric: tabular-nums; }
+.grupo { display: flex; gap: 5px; }
+.grupo button { flex: 1; padding: 7px 8px; font-size: 16px; color: var(--claro); background: #1b222c; }
+.grupo button:hover { background: #2b3440; }
+.grupo button[aria-pressed="true"] { color: var(--oscuro); background: var(--verde); }
+.ajuste input { appearance: none; width: 100%; height: 26px; margin: 0; background: linear-gradient(90deg, var(--verde) calc(var(--lleno) * 100%), var(--linea) 0) center / 100% 9px no-repeat; border-radius: 13px; cursor: pointer; }
+.ajuste input::-webkit-slider-thumb { appearance: none; width: 24px; height: 24px; border-radius: 50%; background: var(--claro); }
+.ajuste input::-moz-range-thumb { width: 24px; height: 24px; border: 0; border-radius: 50%; background: var(--claro); }
+button.peligro, button.peligro:hover { color: #fff; background: #b3202b; }
+
+.datos { display: flex; flex-wrap: wrap; gap: 10px 36px; margin: 22px 0 0; padding-top: 16px; border-top: 1px solid var(--linea); }
+.datos dt { font-size: 15px; color: var(--tenue); } .datos dd { margin: 0; font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 860px) {
+  .lista-capitulos { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .capitulo-boton, .capitulo-boton:hover, .capitulo-boton:focus-visible { display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; align-items: center; gap: 0 12px; min-height: 0; padding: 9px 12px; background: var(--cielo); }
+  .capitulo-boton .hora { grid-row: 1 / 3; font-size: 20px; } .capitulo-boton strong { font-size: 17px; } .capitulo-boton .lugar { grid-column: 2; font-size: 14px; } .fila-estrellas { grid-column: 3; grid-row: 1 / 3; margin: 0; }
+  .ajuste, .ajuste:has(output) { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 10px 0; } .ajuste output { position: absolute; right: 0; } .ajuste { position: relative; } .grupo button { font-size: 15px; padding-inline: 4px; }
+}
+@media (max-height: 620px) { .cabecera { margin-bottom: 10px; } .capitulo-boton { min-height: 168px; } .ajuste { min-height: 0; padding: 4px 0; } .metas { margin-top: 10px; gap: 5px; } .datos { margin-top: 12px; padding-top: 10px; } }
+@media (prefers-reduced-motion: reduce) { .estrella.nueva { animation: none; } }
+
