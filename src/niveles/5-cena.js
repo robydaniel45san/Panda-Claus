@@ -492,7 +492,7 @@ export default {
     async function historia() {
       ctx.sinAyuda();
       // 1. La puerta
-      hud.interaccion(null); hud.objetivo(null);
+      hud.interaccion(null); hud.objetivo(null); hud.guia(null);
       jugador.activo = false; jugador.seguirCamara = false; cine = true; aspecto = 0;
       colocar(Panda, -0.35, 0, 2.1, Math.PI);
       toma([1.05, 1.7, 0.42], [-0.2, 1.42, 2.1]);
@@ -517,7 +517,7 @@ export default {
       toma([1.0, 1.7, 0.5], [-0.25, 1.45, 2.1]);
       await di(['Panda', 'Mamá... perdón la hora. Y la ropa.']);
       toma([0.6, 1.72, 1.15], [0.05, 1.42, -0.95]);
-      await di(['Mamá', 'Llegaste a la hora justa. Pasá, que recién sale la picana.']);
+      await di(['Mamá', 'Llegaste justingo. Pasá, puej, que recién sale la picana.']);
       ir(Mama, 0.5, -3.2, null, 2.2);
       toma([0, 1.85, 5.2], [0, 1.4, -2]);
       toma([0, 1.7, 0.9], [0, 1.4, -4.6], 2.6);
@@ -534,7 +534,7 @@ export default {
       });
       await pausa(1);
       Hermanita.modo = 'celebrar';
-      await di(['Hermanita', '¡Llegó! ¡Llegó! ¡Llegó!']);
+      await di(['Hermanita', '¡Mami, llegó! ¡Llegó, llegó!']);
       Hermanita.modo = 'quieto';
       // El abrazo: Panda al medio y todos se acercan
       ir(Hermanita, -0.62, -1.42, 2.55, 3.4);
@@ -547,8 +547,8 @@ export default {
       toma([0.35, 1.85, 0.65], [0.15, 1.3, -2.5], 9);
       await pausa(2.6);
       await di(
-        ['Hermanita', '¿Por qué estás vestido de Papá Noel?'], ['Panda', 'Es una historia larga. Hay parabas.'],
-        ['Abuelita', 'Estás más flaquito. Eso se arregla hoy.'], ['Papá', 'Vení, hijo. Tu silla está donde siempre.']);
+        ['Hermanita', '¿Y vos por qué estás vestido de Papá Noel?'], ['Panda', 'Es una historia larga. Hay parabas.'],
+        ['Abuelita', 'Elay, mi peladingo. Estás flaquingo, pero eso se arregla hoy.'], ['Papá', 'Vení, hijo, sentate. Elay tu silla, donde siempre.']);
 
       // El plato servido
       await corte('#ffdf9e', () => {
@@ -574,14 +574,14 @@ export default {
       await pausa(0.5);
       sentar(Panda); caida = 1; audio.efecto('salto'); // de un brinco a su silla
       await pausa(0.9);
-      await di(['Papá', 'Yo me lo comía después, para que no se pierda.'], ['Abuelita', 'Repetía, dirás.']);
+      await di(['Papá', 'Yo me lo comía después, puej. Para que no se pierda.'], ['Abuelita', 'Repetía, dirás.']);
       familia.forEach((a) => mirarA(a, null));
       await pausa(0.5);
 
       // 3. El último regalo
       bolsa.visible = true;
       toma([1.0, 2.0, -1.5], [0.4, 1.15, -4.8], 1.6);
-      await di(['Hermanita', '¡Oye! Todavía queda uno en la bolsa.'], ['Panda', 'No puede ser. Los entregué todos.']);
+      await di(['Hermanita', '¡Mirá! Todavía queda uno en la bolsa.'], ['Panda', '¡Diande! Los entregué todos.']);
       regalo.visible = true; salto = 0; audio.efecto('salto');
       await pausa(1.1);
       audio.efecto('moneda');
@@ -604,7 +604,7 @@ export default {
       await di(['Panda', 'Vacaciones. Firmadas.']);
       hoja.visible = false;
       toma([0, 1.95, -1.6], [0, 1.35, -5.4], 1.4);
-      await di(['Panda', 'Hasta Recursos Humanos firmó.'], ['Papá', 'Eso sí es magia de Navidad.'], ['Abuelita', '¿Quince días? Voy a tener que hacer más cuñapés.']);
+      await di(['Panda', 'Hasta Recursos Humanos firmó.'], ['Papá', 'Eso sí es magia de Navidad.'], ['Abuelita', '¿Quince días? ¡Qué lindura! Entonces hago un platango de cuñapés.']);
       regalo.visible = false; bolsa.visible = false;
 
       // 4. Las doce
@@ -648,7 +648,7 @@ export default {
         toma([0, 2.0, -0.9], [0, 1.35, -5.3]); toma([0, 1.9, -1.8], [0, 1.4, -5.4], 5);
       });
       await pausa(1);
-      await di(['Abuelita', '¡Ahora sí, a comer!']);
+      await di(['Abuelita', '¡Ahora sí, puej, a comer!']);
       audio.musica(null); audio.efecto('alarma');
       lExtra.color.set('#ff3040'); lExtra.position.set(0, 2.5, -3.2); alarma.on = true;
       hud.aviso('ALERTA: producción caída', 3);
@@ -681,12 +681,12 @@ export default {
         toma([0, 1.85, -2.5], [0, 1.45, -5.6]);
       });
       await pausa(0.9);
-      await di(['Papá', '¿Y? ¿Quién era?'], ['Panda', 'Un colega. Dice que hoy la guardia es suya.']);
+      await di(['Papá', '¿Quién era, hijo?'], ['Panda', 'Un colega. Dice que hoy la guardia es suya.']);
       pararEnMesa('celebrar'); audio.efecto('exito');
       for (const [x, c] of [[-1.6, COLORES.dorado], [1.6, COLORES.rosa]]) kit.estallido(escena, V(x, 2.4, -4.7), c, 22, 3);
       await pausa(2);
       todos.forEach(sentar);
-      await di(['Mamá', 'Entonces comé, que se enfría.'], ['Panda', 'Feliz Navidad, familia.']);
+      await di(['Mamá', 'Comé, puej, que se enfría.'], ['Panda', 'Feliz Navidad, familia.']);
       familia.forEach((a) => mirarA(a, null));
 
       // 6. Cierre: la cámara sale por la puerta y sube
@@ -745,8 +745,10 @@ export default {
     hud.reloj('23:59');
     hud.objetivo('Camina hasta la puerta de tu casa');
     let cerca = false;
+    const aPuerta = new THREE.Vector3(0, 2.9, 0.6); hud.guia(aPuerta);
 
     return {
+      desde: jugador.pos,
       update(dt) {
         if (!vivo) return;
         tiempo += dt;

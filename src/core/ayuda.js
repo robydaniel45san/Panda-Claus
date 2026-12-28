@@ -1,17 +1,18 @@
 // Ventanita "Cómo jugar". La misma para la portada, los capítulos, las salas y los minijuegos.
 import './ayuda.css';
+import { listaMetas } from './menus.js';
 
 const TOQUE = matchMedia('(pointer: coarse)').matches;
 const nodo = (tipo, clase, padre, texto) => { const e = document.createElement(tipo); if (clase) e.className = clase; if (texto != null) e.textContent = texto; padre?.append(e); return e; };
 // En el celular las teclas son botones en pantalla
-const EN_TOQUE = { 'W A S D': ['Palanca'], Shift: ['Palanca al tope'], Espacio: ['Botón verde'], E: ['Botón E'], Mouse: ['Arrastrar'] };
+const EN_TOQUE = { 'W A S D': ['Palanca'], Shift: ['Palanca al tope'], Espacio: ['Botón verde'], E: ['Botón E'], Mouse: ['Botón Mirar'], C: ['Botón Mirar'] };
 export const nombreTecla = (t) => (TOQUE ? EN_TOQUE[t] ?? [t] : t === 'W A S D' ? ['W', 'A', 'S', 'D'] : [t]);
 export function ponerTeclas(padre, t) { for (const k of nombreTecla(t)) nodo('kbd', '', padre, k); }
 
 export const PORTADA = {
   titulo: 'Cómo jugar', meta: 'Hay dos maneras de jugar: la historia, para una persona, y Vuelta al Mundo, de 1 a 4.',
   teclas: [['Moverte', 'W A S D'], ['Saltar o lanzar', 'Espacio'], ['Usar o segundo botón', 'E'], ['Correr', 'Shift'], ['Girar la cámara', 'Mouse']],
-  puntos: ['Historia: 5 capítulos seguidos. Si pierdes, reintentas el mismo capítulo.', 'Vuelta al Mundo: 6 minijuegos en esta pantalla, con teclado o mandos.', 'Jugar en línea: lo mismo, cada quien desde su computadora o celular.']
+  puntos: ['Historia: 5 capítulos. Tu avance se guarda solo y sigues desde el último punto.', TOQUE ? 'La cámara te sigue sola. Mirar la apunta hacia el objetivo.' : 'La cámara sigue al mouse, sin apretar nada. Con C apunta hacia el objetivo y con Esc pausas.', 'Vuelta al Mundo: 6 minijuegos en esta pantalla, con teclado o mandos.', 'Jugar en línea: lo mismo, cada quien desde su computadora o celular.']
 };
 export const TORNEO = {
   titulo: 'Vuelta al Mundo', meta: 'Seis países, seis minijuegos. Gana quien junte más chispas al final del viaje.',
@@ -42,6 +43,7 @@ export function crearAyuda({ alCambiar } = {}) {
     capa.replaceChildren(); const v = nodo('section', 'ventanita', capa);
     const h = nodo('h2', '', v, info.titulo); h.id = 'ayuda-titulo'; nodo('p', 'como-meta', v, info.meta);
     cuerpo(v, info);
+    if (info.metas) { nodo('h3', 'como-estrellas', v, 'Estrellas'); listaMetas(v, info.metas, info.ganadas?.() ?? []); }
     const b = nodo('button', '', v, 'Entendido'); b.addEventListener('click', cerrar);
     capa.classList.remove('oculto'); b.focus(); alCambiar?.(true);
   };

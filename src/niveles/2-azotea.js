@@ -38,9 +38,10 @@ const TRINEO = [-2.6, -3.2], SANTA = [0.1, -3.1];
 
 export default {
   id: 'azotea', titulo: 'El de rojo', hora: '21:40',
+  metas: ['Repara el trineo', 'No te caigas ni una vez', 'Saluda a todos los vecinos'],
   ayuda: { titulo: 'El de rojo', meta: 'Junta las 5 piezas del trineo, repartidas por las azoteas, y vuelve con Santa.',
     teclas: [['Moverte', 'W A S D'], ['Saltar', 'Espacio'], ['Correr', 'Shift'], ['Entregar las piezas', 'E'], ['Girar la cámara', 'Mouse']],
-    puntos: ['La flecha verde sobre tu cabeza señala la pieza más cercana.', 'Salta desde las franjas doradas del borde. Corriendo llegas más lejos.', 'Si te caes, te suben de nuevo y conservas tus piezas.'] },
+    puntos: ['La marca dorada señala la pieza más cercana.', 'Salta desde las franjas doradas del borde. Corriendo llegas más lejos.', 'Si te caes, te suben de nuevo y conservas tus piezas.'] },
   crear(ctx) {
     const { THREE, escena, camara, input, hud, audio, kit, estado } = ctx;
     const { caja, cilindro, esfera, colision, letrero, COLORES: C } = kit;
@@ -285,10 +286,6 @@ export default {
       g.add(haz, aro);
       return { ...d, y: alto, g, cuerpo, tomada: false };
     });
-    // Flecha que apunta a lo próximo que hay que buscar
-    const L = brillo(C.verde, 0.55), punta = grupo(caja(0.2, 0.14, 0.6, C.verde, { ...L, z: -0.2 }), ...[0.86, 0.62, 0.38, 0.14].map((w, i) => caja(w, 0.14, 0.17, C.verde, { ...L, z: 0.17 + i * 0.16 })));
-    const flecha = grupo(punta); flecha.rotation.order = 'YXZ'; flecha.rotation.x = 0.75;
-    flecha.visible = false; escena.add(flecha);
 
     // ---------- Guion ----------
     const riendas = grupo(...[0, 1, 2, 3].map(() => caja(0.05, 0.05, 1, C.dorado, brillo(C.dorado, 1.1)))); riendas.visible = false; escena.add(riendas);
@@ -299,6 +296,14 @@ export default {
     const camPos = new THREE.Vector3(), camVe = new THREE.Vector3(), camMira = new THREE.Vector3();
     hud.objetivo('Algo enorme cayó en la azotea. Acércate a mirar.');
 
+    const aMeta = new THREE.Vector3(), saludados = () => vecinos.filter((v) => v.saludo).length;
+    const anotarPunto = () => ctx.guardarPunto({ piezas: piezas.map((z) => !!z.tomada), caidas, saludos: vecinos.map((v) => !!v.saludo), techo: Object.keys(AZOTEAS).find((k) => AZOTEAS[k] === techo) });
+    function buscar() {
+      fase = 'buscar'; jugador.activo = jugador.seguirCamara = true;
+      santa.grupo.position.y = P - 0.18; santa.grupo.rotation.y = 0.35;
+      hud.objetivo(cuantas === 5 ? '¡Ya están las cinco! Vuelve con Santa.' : 'Recupera las 5 piezas. Sigue la marca y salta desde las franjas doradas.');
+      hud.contador('piezas', `Piezas: ${cuantas} / 5`);
+    }
     async function encuentro() {
       fase = 'dialogo'; jugador.activo = false; jugador.seguirCamara = false;
       camPos.set(3.6, P + 2.5, 0.9); camMira.set(-1.1, P + 0.7, -3.2);
@@ -313,18 +318,21 @@ export default {
         { quien: 'Santa', texto: 'Entonces vete, hijo. Nadie te va a culpar.' },
         { quien: 'Panda', texto: '...Mi mamá dice que uno no se rinde mientras quede un paso. Aquí quedan cinco.' }
       ]);
-      fase = 'buscar'; jugador.activo = jugador.seguirCamara = true;
-      santa.grupo.position.y = P - 0.18; santa.grupo.rotation.y = 0.35;
-      hud.objetivo('Recupera las 5 piezas. Sigue la flecha y salta desde las franjas doradas.');
-      hud.contador('piezas', 'Piezas: 0 / 5');
+      buscar(); anotarPunto();
+    }
+    if (ctx.punto) { // sigue con las piezas que ya tenía
+      piezas.forEach((z, i) => { if (ctx.punto.piezas[i]) { z.tomada = true; z.g.visible = false; cuantas++; } });
+      vecinos.forEach((v, i) => { v.saludo = !!ctx.punto.saludos?.[i]; }); caidas = ctx.punto.caidas | 0; estado.piezas = cuantas;
+      techo = AZOTEAS[ctx.punto.techo] ?? techo; if (techo !== AZOTEAS.panda) jugador.teletransportar(techo.seguro[0], techo.y + 0.05, techo.seguro[1]);
+      buscar();
     }
     async function despegue() {
-      fase = 'final'; jugador.activo = false; jugador.seguirCamara = false; flecha.visible = false;
+      fase = 'final'; jugador.activo = false; jugador.seguirCamara = false; hud.guia(null);
       hud.interaccion(null); hud.objetivo(null);
       jugador.teletransportar(2.5, P, -2.2); jugador.panda.grupo.rotation.y = -0.15;
       camPos.set(3, P + 2.2, 3.8); camMira.set(0.9, P + 1.1, -2.8);
       await hud.dialogo([
-        { quien: 'Panda', texto: 'Cinco de cinco. Compila sin errores.' },
+        { quien: 'Panda', texto: '¡Elay! Cinco de cinco. Compila sin errores.' },
         { quien: 'Santa', texto: 'Te caíste, te levantaste y volviste a saltar. Eso no se enseña hablando.' },
         { quien: 'Santa', texto: 'Falta una sola cosa. Ten, el gorro. Solo un ratito.' }
       ]);
@@ -349,7 +357,7 @@ export default {
       ]);
       audio.efecto('campana'); fase = 'vuela'; tVuelo = 0;
       await esperar(3.4);
-      estado.piezas = 5; ctx.completar();
+      estado.piezas = 5; ctx.completar({ metas: [true, caidas === 0, saludados() === vecinos.length], datos: [['Caídas', `${caidas}`], ['Vecinos saludados', `${saludados()} de ${vecinos.length}`]] });
     }
 
     function buscarPiezas() {
@@ -358,19 +366,20 @@ export default {
         if (z.tomada || Math.hypot(p.x - z.x, p.z - z.z) > 1.15 || Math.abs(p.y - z.y) > 1.9) continue;
         z.tomada = true; z.g.visible = false; estado.piezas = ++cuantas;
         audio.efecto('moneda'); kit.estallido(escena, [z.x, z.y + 0.8, z.z], z.color, 30, 5);
-        hud.contador('piezas', `Piezas: ${cuantas} / 5`); hud.aviso(z.dice, 3);
+        hud.contador('piezas', `Piezas: ${cuantas} / 5`); hud.aviso(z.dice, 3); anotarPunto();
         if (cuantas === 5) { audio.efecto('campana'); hud.objetivo('¡Ya están las cinco! Vuelve con Santa.'); }
       }
       let meta = null, menor = Infinity;
       for (const z of piezas) { const d = Math.hypot(p.x - z.x, p.z - z.z); if (!z.tomada && d < menor) { menor = d; meta = z; } }
       const mx = meta ? meta.x : SANTA[0], mz = meta ? meta.z : SANTA[1];
-      flecha.visible = true; flecha.position.set(p.x, p.y + 2.75, p.z); flecha.rotation.y = jugador.giroCamara; punta.rotation.y = Math.atan2(mx - p.x, mz - p.z) - jugador.giroCamara;
+      hud.guia(aMeta.set(mx, (meta ? meta.y : P) + 2.1, mz));
       const cerca = cuantas === 5 && Math.hypot(p.x - SANTA[0], p.z - SANTA[1]) < 3.4 && Math.abs(p.y - P) < 1.5;
       hud.interaccion(cerca ? 'Entregar las piezas' : null);
       if (cerca && input.pulsado('accion')) despegue();
     }
 
     return {
+      desde: jugador.pos,
       update(dt, t) {
         for (let i = relojes.length - 1; i >= 0; i--) if ((relojes[i].seg -= dt) <= 0) relojes.splice(i, 1)[0].ok();
         const p = jugador.pos;
@@ -436,7 +445,7 @@ export default {
           const cerca = d < 3.4 && alto; let mira = cerca ? Math.atan2(p.x - v.x, p.z - v.z) - v.ry : Math.sin(t * 0.6 + v.x) * 0.3;
           mira = Math.atan2(Math.sin(mira), Math.cos(mira)); v.p.mirar(Math.max(-1, Math.min(1, mira)));
           v.p.animar(cerca ? 'celebrar' : v.modo, dt);
-          if (cerca && !v.saludo && fase === 'buscar') { v.saludo = true; hud.aviso(v.dice, 3.4); }
+          if (cerca && !v.saludo && fase === 'buscar') { v.saludo = true; hud.aviso(v.dice, 3.4); hud.contador('vecinos', `Vecinos: ${saludados()} / ${vecinos.length}`); }
         }
         reflectores.forEach((m, i) => { m.rotation.set(Math.sin(t * 0.23 + i * 2) * 0.4, 0, Math.cos(t * 0.19 + i * 1.7) * 0.5); });
         datosNube.forEach((n, i) => { auxNube.position.set(n.x + Math.sin(t * 0.02 + i) * 12, n.y, n.z); auxNube.scale.set(n.w, n.h, n.d); auxNube.updateMatrix(); nubes.setMatrixAt(i, auxNube.matrix); });

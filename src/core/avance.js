@@ -1,0 +1,45 @@
+// Lo que el juego recuerda entre visitas: opciones, avance de la historia y mejores marcas.
+// Todo vive en este navegador. Si no se puede guardar (modo privado), se juega igual.
+const CLAVE = 'panda-claus-1';
+const DE_FABRICA = { musica: 0.7, efectos: 0.8, voz: 0.9, solas: true, camara: 1, invertir: false, raton: 'libre', graficos: 'auto', dificultad: 'normal', texto: 'normal', temblor: true };
+
+// Cuánto tiempo dan los relojes y cuánto duelen los golpes
+export const DIFICULTADES = {
+  tranquila: { nombre: 'Tranquila', tiempo: 1.5, golpe: 0.55, detalle: 'Más tiempo y golpes suaves.' },
+  normal: { nombre: 'Normal', tiempo: 1, golpe: 1, detalle: 'Como se pensó el juego.' },
+  brava: { nombre: 'Brava', tiempo: 0.75, golpe: 1.5, detalle: 'Menos tiempo y golpes fuertes.' }
+};
+
+const objeto = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
+function leer() { try { return objeto(JSON.parse(localStorage.getItem(CLAVE))); } catch { return {}; } }
+
+const dato = leer();
+export const opciones = { ...DE_FABRICA };
+// Solo se aceptan valores del mismo tipo: un guardado viejo o dañado no rompe nada
+for (const k of Object.keys(DE_FABRICA)) if (typeof objeto(dato.opciones)[k] === typeof DE_FABRICA[k]) opciones[k] = dato.opciones[k];
+if (!DIFICULTADES[opciones.dificultad]) opciones.dificultad = 'normal';
+
+export const avance = {
+  abiertos: Math.max(1, Math.min(5, Math.floor(+dato.abiertos) || 1)), // capítulos que ya se pueden elegir
+  marcas: objeto(dato.marcas), // por id de capítulo: { metas: [bool], tiempo, regalos }
+  partida: dato.partida && Number.isInteger(dato.partida.i) && dato.partida.i >= 0 && dato.partida.i < 5 ? dato.partida : null, // { i, estado, punto }
+  terminado: dato.terminado === true
+};
+
+export function guardar() {
+  try { localStorage.setItem(CLAVE, JSON.stringify({ opciones, ...avance })); } catch { /* sin espacio o sin permiso */ }
+}
+export function borrarAvance() { Object.assign(avance, { abiertos: 1, marcas: {}, partida: null, terminado: false }); guardar(); }
+
+// Anota un capítulo terminado. Las metas se van sumando entre intentos. Devuelve cuáles son nuevas.
+export function anotar(id, { metas = [], tiempo = 0, regalos } = {}) {
+  const antes = objeto(avance.marcas[id]), viejas = Array.isArray(antes.metas) ? antes.metas : [];
+  avance.marcas[id] = {
+    metas: metas.map((m, i) => !!m || !!viejas[i]),
+    tiempo: antes.tiempo ? Math.min(antes.tiempo, tiempo) : tiempo,
+    ...(regalos != null || antes.regalos != null ? { regalos: Math.max(regalos ?? 0, antes.regalos ?? 0) } : {})
+  };
+  return metas.map((m, i) => !!m && !viejas[i]);
+}
+export const estrellasDe = (id) => (Array.isArray(avance.marcas[id]?.metas) ? avance.marcas[id].metas.filter(Boolean).length : 0);
+export const enMinutos = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;

@@ -15,18 +15,41 @@ const TEMAS = {
   cena: { m: NOCHE, corchea: 0.27, onda: 'sine', bajo: 0.5 }
 };
 
+// Fondo de cada lugar: viento o zumbido, y de vez en cuando grillos o brasas
+const LUGARES = {
+  oficina: { corte: 210, vol: 0.5, vaiven: 20 }, azotea: { corte: 420, vol: 0.42, vaiven: 240, suelto: 'grillo' },
+  vuelo: { corte: 760, vol: 0.5, vaiven: 420 }, camino: { corte: 330, vol: 0.34, vaiven: 150, suelto: 'grillo' }, cena: { corte: 240, vol: 0.3, vaiven: 40, suelto: 'brasa' }
+};
+const VOCES = `${import.meta.env?.BASE_URL ?? '/'}voz/`; // las genera tools/voces.py
+
+// Nombre del archivo de cada línea. Es la misma cuenta que hace tools/voces.py
+export function claveVoz(quien, texto) {
+  let h = 0x811c9dc5;
+  for (const b of new TextEncoder().encode(`${quien}|${texto}`)) h = Math.imul(h ^ b, 0x01000193) >>> 0;
+  return h.toString(16).padStart(8, '0');
+}
+
 const azar = Math.random; // propio: en línea Math.random va sembrado y el sonido no debe gastarlo
 
-export function crearAudio() {
-  let ac = null, maestro, musicaG, tema = null, pasos = [], i = 0, cuando = 0, silencio = false;
+export function crearAudio(volumen = { musica: 0.7, efectos: 0.8, voz: 0.9 }) {
+  let ac = null, maestro, musicaG, efectosG, vozG, oido, muestras, fondo = null, bajo = false, tema = null, pasos = [], i = 0, cuando = 0, silencio = false;
   function arrancar() {
     if (ac) { ac.resume(); return; }
     ac = new AudioContext();
     maestro = ac.createGain(); maestro.gain.value = silencio ? 0 : 0.5; maestro.connect(ac.destination);
-    musicaG = ac.createGain(); musicaG.gain.value = 0.22; musicaG.connect(maestro);
+    musicaG = ac.createGain(); musicaG.connect(maestro); efectosG = ac.createGain(); efectosG.connect(maestro);
+    vozG = ac.createGain(); oido = ac.createAnalyser(); oido.fftSize = 512; muestras = new Float32Array(512); vozG.connect(oido).connect(maestro);
+    mezclar(0); ambiente(tema);
     cuando = ac.currentTime + 0.1;
   }
-  function tono(f, t, dur, { onda = 'square', vol = 0.2, hasta = null, dest = maestro } = {}) {
+  // Los volúmenes de fábrica (0.7 y 0.8) suenan como siempre; en pausa la música baja
+  function mezclar(suave = 0.08) {
+    if (!ac) return;
+    musicaG.gain.setTargetAtTime((0.22 * volumen.musica / 0.7) * (bajo ? 0.3 : voz ? 0.42 : 1), ac.currentTime, suave || 0.001);
+    vozG.gain.setTargetAtTime(1.6 * (volumen.voz ?? 0.9), ac.currentTime, suave || 0.001);
+    efectosG.gain.setTargetAtTime(volumen.efectos / 0.8, ac.currentTime, suave || 0.001);
+  }
+  function tono(f, t, dur, { onda = 'square', vol = 0.2, hasta = null, dest = efectosG } = {}) {
     const o = ac.createOscillator(), g = ac.createGain();
     o.type = onda; o.frequency.setValueAtTime(f, t);
     if (hasta) o.frequency.exponentialRampToValueAtTime(hasta, t + dur);
@@ -38,8 +61,58 @@ export function crearAudio() {
     for (let k = 0; k < d.length; k++) d[k] = (azar() * 2 - 1) * (1 - k / d.length) ** 2;
     const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
     s.buffer = b; f.type = 'lowpass'; f.frequency.value = corte; g.gain.value = vol;
-    s.connect(f).connect(g).connect(maestro); s.start(t);
+    s.connect(f).connect(g).connect(efectosG); s.start(t);
   }
+  // ---------- Voces ----------
+  let indice = {}, emociones = {}, voz = null; const grabadas = new Map();
+  if (typeof document !== 'undefined') fetch(`${VOCES}voz.json`).then((r) => r.json()).then((x) => { indice = x; }).catch(() => { /* sin voces se juega con texto */ });
+  if (typeof document !== 'undefined') fetch(`${VOCES}emocion.json`).then((r) => r.json()).then((x) => { emociones = x; }).catch(() => { /* sin gestos la cara queda tranquila */ });
+  function traer(k) {
+    if (!grabadas.has(k)) {
+      if (grabadas.size > 20) grabadas.delete(grabadas.keys().next().value);
+      grabadas.set(k, fetch(`${VOCES}${k}.mp3`).then((r) => r.arrayBuffer()).then((b) => ac.decodeAudioData(b)).catch(() => { grabadas.delete(k); return null; }));
+    }
+    return grabadas.get(k);
+  }
+  function sonar(v) {
+    const s = ac.createBufferSource(); s.buffer = v.onda; let salida = s;
+    if (v.telefono) for (const [tipo, f] of [['highpass', 480], ['lowpass', 3000]]) { const q = ac.createBiquadFilter(); q.type = tipo; q.frequency.value = f; salida = salida.connect(q); }
+    salida.connect(vozG); s.onended = () => { if (v.s === s) terminarVoz(v); };
+    v.s = s; v.desde = ac.currentTime - v.leido; s.start(0, v.leido);
+  }
+  function terminarVoz(v) { if (voz !== v) return; voz = null; const s = v.s; v.s = null; s?.stop(); mezclar(0.25); v.fin?.(); }
+  const callar = () => { if (voz) terminarVoz(voz); };
+  // Dice una línea y devuelve cuántos segundos dura, o 0 si no hay voz para ella
+  function hablar(quien, texto, { telefono = false, fin } = {}) {
+    callar(); const k = claveVoz(quien, texto), dura = indice[k];
+    if (!ac || !dura || silencio || !volumen.voz) return 0;
+    const v = voz = { telefono, fin, leido: 0, s: null, onda: null }; mezclar(0.12);
+    traer(k).then((onda) => { if (voz !== v) return; if (!onda) { terminarVoz(v); return; } v.onda = onda; if (!bajo) sonar(v); });
+    return dura;
+  }
+  // En pausa la voz se detiene y después sigue donde estaba
+  function detenerVoz(si) {
+    if (!voz?.onda) return;
+    if (si && voz.s) { const s = voz.s; voz.s = null; voz.leido = ac.currentTime - voz.desde; s.stop(); } else if (!si && !voz.s) sonar(voz);
+  }
+
+  // ---------- Ambiente ----------
+  function ambiente(n) {
+    if (!ac) return; const t = ac.currentTime;
+    if (fondo) { const { g, partes } = fondo; g.gain.setTargetAtTime(0, t, 0.5); for (const p of partes) p.stop(t + 3); fondo = null; }
+    const l = LUGARES[n]; if (!l) return;
+    const largo = ac.sampleRate * 5, b = ac.createBuffer(1, largo, ac.sampleRate), d = b.getChannelData(0); let x = 0;
+    for (let k = 0; k < largo; k++) { x = x * 0.985 + (azar() * 2 - 1) * 0.12; d[k] = x; }
+    for (let k = 0, m = 4000; k < m; k++) d[largo - m + k] = d[largo - m + k] * (1 - k / m) + d[0] * (k / m); // une el final con el comienzo
+    const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), o = ac.createOscillator(), og = ac.createGain();
+    s.buffer = b; s.loop = true; f.type = 'lowpass'; f.frequency.value = l.corte; o.frequency.value = 0.13; og.gain.value = l.vaiven;
+    o.connect(og).connect(f.frequency); g.gain.value = 0; g.gain.setTargetAtTime(l.vol, t, 1.2);
+    s.connect(f).connect(g).connect(efectosG); s.start(); o.start(); fondo = { g, partes: [s, o], suelto: l.suelto };
+  }
+  const SUELTOS = {
+    grillo(t) { const f = 4100 + azar() * 500, v = 0.006 + azar() * 0.009; for (let k = 0; k < 3; k++) tono(f, t + k * 0.055, 0.04, { onda: 'sine', vol: v }); },
+    brasa(t) { ruido(t, 0.02 + azar() * 0.03, 0.05 + azar() * 0.08, 2600); }
+  };
   const EF = {
     salto: (t) => tono(260, t, 0.16, { hasta: 520, vol: 0.12 }),
     moneda: (t) => { tono(988, t, 0.08, { vol: 0.12 }); tono(1319, t + 0.07, 0.25, { vol: 0.12 }); },
@@ -51,11 +124,17 @@ export function crearAudio() {
     alarma: (t) => [0, 0.32].forEach((k) => { tono(880, t + k, 0.14, { vol: 0.12 }); tono(660, t + k + 0.15, 0.14, { vol: 0.12 }); }),
     campana: (t) => [1, 2.4, 3.9].forEach((k) => tono(523 * k, t, 1.8 / k, { onda: 'sine', vol: 0.2 / k })),
     cohete: (t) => { tono(300, t, 0.5, { onda: 'sine', hasta: 1800, vol: 0.08 }); ruido(t + 0.5, 0.7, 0.45, 1800); },
+    paso: (t) => ruido(t, 0.05, 0.09, 700),
+    aterriza: (t) => { ruido(t, 0.09, 0.2, 520); tono(120, t, 0.09, { onda: 'sine', hasta: 70, vol: 0.14 }); },
+    letra: (t) => tono(720, t, 0.03, { onda: 'triangle', vol: 0.035 }),
+    menu: (t) => tono(660, t, 0.05, { onda: 'triangle', vol: 0.09 }),
+    estrella: (t) => [784, 1175, 1568].forEach((f, k) => tono(f, t + k * 0.07, 0.35, { onda: 'triangle', vol: 0.16 })),
     paraba: (t) => [0, 0.12].forEach((k) => tono(900, t + k, 0.1, { onda: 'sawtooth', hasta: 1500, vol: 0.07 }))
   };
   // Programa la música un poco por adelantado
   setInterval(() => {
     if (!ac || !tema || ac.state !== 'running') return;
+    if (fondo?.suelto && !bajo && azar() < 0.16) SUELTOS[fondo.suelto](ac.currentTime + azar() * 0.08);
     if (cuando < ac.currentTime) cuando = ac.currentTime + 0.05;
     while (cuando < ac.currentTime + 0.4) {
       const c = TEMAS[tema], [n, d] = pasos[i % pasos.length], dur = d * c.corchea;
@@ -68,9 +147,18 @@ export function crearAudio() {
     }
   }, 90);
   return {
-    arrancar,
+    arrancar, mezclar, bajar(si) { bajo = si; mezclar(); detenerVoz(si); },
+    hablar, callar, get hablando() { return !!voz; },
+    decir: (quien, texto) => new Promise((ok) => { if (!hablar(quien, texto, { fin: ok })) ok(); }),
+    preparar(quien, texto) { const k = claveVoz(quien, texto); if (ac && indice[k] && volumen.voz) traer(k); },
+    // Gestos y palabras fuertes de esa línea, que salen del mismo guion con que se actuó la voz
+    emocion: (quien, texto) => emociones[claveVoz(quien, texto)],
+    // Qué parte de la línea ya se escuchó, de 0 a 1
+    get avanceVoz() { return voz?.s ? Math.max(0, (ac.currentTime - voz.desde) / voz.onda.duration) : voz?.onda ? voz.leido / voz.onda.duration : 0; },
+    // Qué tan fuerte suena la voz ahora, de 0 a 1: mueve el retrato
+    nivelVoz() { if (!voz?.s) return 0; oido.getFloatTimeDomainData(muestras); let s = 0; for (const m of muestras) s += m * m; return Math.min(1, Math.sqrt(s / muestras.length) * 5); },
     efecto(n) { if (ac && EF[n]) EF[n](ac.currentTime + 0.005); },
-    musica(n) { if (n === tema) return; tema = n; i = 0; if (n) pasos = TEMAS[n].m.split(' ').map((x) => { const [a, b] = x.split(':'); return [a, +b]; }); if (ac) cuando = ac.currentTime + 0.25; },
+    musica(n) { if (n === tema) return; tema = n; i = 0; if (n) pasos = TEMAS[n].m.split(' ').map((x) => { const [a, b] = x.split(':'); return [a, +b]; }); if (ac) cuando = ac.currentTime + 0.25; ambiente(n); },
     alternarSilencio() { silencio = !silencio; if (ac) maestro.gain.value = silencio ? 0 : 0.5; return silencio; }
   };
 }

@@ -9,10 +9,11 @@ const SERVIDORES = [[-4.5, -8.6, 0], [3.5, -8.6, 0], [11.4, -3, -Math.PI / 2], [
 export default {
   id: 'oficina',
   titulo: 'La guardia',
-  ayuda: { titulo: 'La guardia', meta: 'Reinicia los 5 servidores antes de que caiga producción. Tienes 100 segundos.',
+  ayuda: { titulo: 'La guardia', meta: 'Reinicia los 5 servidores antes de que caiga producción.',
     teclas: [['Moverte', 'W A S D'], ['Reiniciar un servidor', 'E'], ['Saltar', 'Espacio'], ['Correr', 'Shift'], ['Girar la cámara', 'Mouse']],
-    puntos: ['Párate frente a un servidor y mantén apretado hasta que se llene la barra.', 'Salta encima de los bugs para resolverlos. Si te tocan, pierdes 4 segundos.', 'Al terminar, toma el ascensor a la azotea.'] },
+    puntos: ['Párate frente a un servidor y mantén apretado hasta que se llene la barra.', 'Salta encima de los bugs para resolverlos. Si te tocan, pierdes tiempo.', 'Con cada servidor que arreglas, los bugs que quedan corren más.', 'Al terminar, toma el ascensor a la azotea.'] },
   hora: '21:00',
+  metas: ['Salva producción', 'Resuelve los 5 bugs', 'Que ningún bug te toque'],
   crear(ctx) {
     const { THREE, escena, camara, input, hud, audio, kit, estado } = ctx;
     const C = kit.COLORES;
@@ -134,24 +135,27 @@ export default {
     const sentar = () => { panda.position.set(ESQ.x + esquina.asiento.x, esquina.asiento.y, ESQ.z + esquina.asiento.z); panda.rotation.y = 0; };
     sentar();
 
+    const TOTAL = Math.round(100 * ctx.dificultad.tiempo), CASTIGO = Math.round(4 * ctx.dificultad.golpe);
+    let resueltos = 0, tocado = 0;
+    const aMeta = new THREE.Vector3();
     async function intro() {
-      await hud.dialogo([
+      if (!ctx.reintento) await hud.dialogo([
         { quien: 'Panda', texto: 'Nueve de la noche, 24 de diciembre, 38 grados. Todos en la fiesta y yo con la guardia. Tercer año seguido.' },
-        { quien: 'Mamá', texto: '"Hijito, la picana sale a las 12. Este año sí, ¿no?"' },
+        { quien: 'Mamá', texto: '"Hijito, la picana sale a las 12. Este año sí venís, ¿no ve?"' },
         { quien: 'Panda', texto: '"Sí, ma. Este año sí. Te lo prometo."' },
-        { quien: 'Panda', texto: 'Ya pues. ¿Qué puede fallar en tres horas?' }
+        { quien: 'Panda', texto: 'Ya, puej. ¿Qué puede fallar en tres horas?' }
       ]);
       if (liberado) return;
       audio.efecto('alarma'); audio.musica('azotea');
       servidores.forEach((s) => { s.caido = true; s.mala.visible = s.marca.visible = true; s.buena.visible = false; });
       rutas.forEach((_, i) => soltarBug(i));
-      await hud.dialogo([{ quien: 'Panda', texto: 'No, no, no. ¿Los cinco servidores? ¿En Nochebuena? Y encima con bugs sueltos.' },
+      await hud.dialogo(ctx.reintento ? [{ quien: 'Panda', texto: 'Otra vez, con calma. Primero los bugs de cerca, después los servidores.' }] : [{ quien: 'Panda', texto: '¡Qué macana! ¿Los cinco servidores? ¿En Nochebuena? Y encima con bugs sueltos.' },
         { quien: 'Panda', texto: 'Hay hospitales colgados de esto. A ver... como decía mamá: un paso más. Solo uno más.' }]);
       if (liberado) return;
       jugador.teletransportar(ESQ.x + 0.9, 0.2, ESQ.z + 2.2);
       jugador.activo = jugador.seguirCamara = true;
       jugador.giroCamara = 0.55;
-      fase = 'servidores'; tiempo = 100;
+      fase = 'servidores'; tiempo = TOTAL;
       hud.objetivo('Reinicia los 5 servidores antes de que caiga producción');
       hud.contador('srv', 'Servidores 0/5');
       hud.aviso('Mantén E frente a cada servidor. Salta sobre los bugs.', 5);
@@ -171,12 +175,13 @@ export default {
       ]);
       if (liberado) return;
       audio.musica('oficina');
-      jugador.activo = true; fase = 'azotea';
+      jugador.activo = true; fase = 'azotea'; hud.guia(aMeta.set(PX, 3.6, -8.6));
       hud.objetivo('Toma el ascensor a la azotea');
     }
     intro();
 
     return {
+      desde: panda.position,
       dispose() { liberado = true; },
       update(dt, t) {
         invulnerable -= dt;
@@ -194,7 +199,7 @@ export default {
 
         for (const b of bugs) {
           if (!b.vivo) continue;
-          b.t += (b.dir * dt * 2.3) / b.largo;
+          b.t += (b.dir * dt * (2.1 + arreglados * 0.35)) / b.largo;
           if (b.t > 1 || b.t < 0) { b.dir *= -1; b.t = Math.max(0, Math.min(1, b.t)); }
           const p = b.g.position;
           p.x = b.a[0] + (b.b[0] - b.a[0]) * b.t; p.z = b.a[1] + (b.b[1] - b.a[1]) * b.t; p.y = 0.2 + Math.abs(Math.sin(t * 12)) * 0.07;
@@ -203,30 +208,31 @@ export default {
           if (dx * dx + dz * dz > 0.72 || dy > 0.9) continue;
           if (jugador.vel.y < -1 && dy > 0.15) {
             b.vivo = b.g.visible = false; kit.estallido(escena, p, '#c81e3a', 18, 4); audio.efecto('moneda');
-            jugador.vel.y = 6; hud.aviso('Bug resuelto', 1);
+            jugador.vel.y = 6; resueltos++; hud.aviso(resueltos === 5 ? '¡Cero bugs! Eso no pasa nunca' : `Bug resuelto: ${resueltos} de 5`, 1.4);
           } else if (invulnerable <= 0 && fase === 'servidores') {
             const n = Math.hypot(dx, dz) || 1; jugador.empujar((dx / n) * 7, 4.5, (dz / n) * 7);
-            invulnerable = 1.3; tiempo -= 4; audio.efecto('golpe'); hud.aviso('¡Un bug! Menos 4 segundos', 1.4);
+            invulnerable = 1.3; tiempo -= CASTIGO; tocado++; audio.efecto('golpe'); hud.destello(); hud.aviso(`¡Un bug! Menos ${CASTIGO} segundos`, 1.4);
           }
         }
 
         if (fase === 'servidores' && !hud.enDialogo) {
           tiempo -= dt;
-          hud.barra('prod', 'Producción', tiempo / 100);
+          hud.barra('prod', `Producción: ${Math.max(0, Math.ceil(tiempo))} s`, tiempo / TOTAL);
           cerca = null;
           for (const s of servidores) if (s.caido && s.frente.distanceToSquared(panda.position) < 2.6) cerca = s;
           if (cerca) {
-            hud.interaccion('Mantén para reiniciar');
             if (input.sostenido('accion')) cerca.avance += dt / 1.6; else cerca.avance = Math.max(0, cerca.avance - dt);
-            hud.barra('rei', 'Reiniciando', cerca.avance);
+            hud.interaccion('Mantén para reiniciar', cerca.avance);
             if (cerca.avance >= 1) {
               cerca.caido = cerca.mala.visible = cerca.marca.visible = false; cerca.buena.visible = true;
-              arreglados++; hud.contador('srv', `Servidores ${arreglados}/5`); hud.quitar('rei'); hud.interaccion(null);
+              arreglados++; hud.contador('srv', `Servidores ${arreglados}/5`); hud.interaccion(null);
               kit.estallido(escena, cerca.marca.getWorldPosition(vista), C.verde, 26, 4); audio.efecto('regalo');
               if (arreglados === 5) estruendo(); else hud.aviso(['¡Arriba!', '¿Probaste apagar y prender?', 'Ya casi, ya casi', 'Falta uno'][arreglados - 1], 1.6);
             }
-          } else { hud.interaccion(null); hud.quitar('rei'); }
-          if (tiempo <= 0 && fase === 'servidores') { fase = 'fin'; jugador.activo = false; ctx.fallar('Producción se cayó y sonaron los teléfonos de toda la empresa. En plena cena.'); }
+          } else hud.interaccion(null);
+          let menor = Infinity; for (const s of servidores) { const d = s.frente.distanceToSquared(panda.position); if (s.caido && d < menor) { menor = d; aMeta.set(s.frente.x, 3.4, s.frente.z); } }
+          hud.guia(menor < Infinity ? aMeta : null);
+          if (tiempo <= 0 && fase === 'servidores') { fase = 'fin'; jugador.activo = false; hud.guia(null); ctx.fallar('Producción se cayó y sonaron los teléfonos de toda la empresa. En plena cena.'); }
         }
 
         if (abrir > 0) {
@@ -237,7 +243,7 @@ export default {
         if (fase === 'azotea') {
           const enPuerta = Math.abs(panda.position.x - PX) < 1.7 && panda.position.z < -7.4;
           hud.interaccion(enPuerta ? 'Subir a la azotea' : null);
-          if (enPuerta && input.pulsado('accion')) { fase = 'fin'; hud.interaccion(null); jugador.activo = false; audio.efecto('campana'); ctx.completar(); }
+          if (enPuerta && input.pulsado('accion')) { fase = 'fin'; hud.interaccion(null); jugador.activo = false; audio.efecto('campana'); ctx.completar({ metas: [true, resueltos === 5, tocado === 0], datos: [['Bugs resueltos', `${resueltos} de 5`], ['Tiempo de sobra', `${Math.ceil(tiempo)} s`]] }); }
         }
 
         if (temblor > 0) {

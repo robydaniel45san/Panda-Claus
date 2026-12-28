@@ -1,4 +1,5 @@
 // Piloto de pruebas: import('/piloto.js') desde la consola. Usa teclas reales y tiempo acelerado.
+window.__juego.sinPausa?.();
 const J = window.__juego, w = (ms) => new Promise((r) => setTimeout(r, ms));
 const abajo = new Set();
 export const tecla = (c, si) => { if (si === abajo.has(c)) return; si ? abajo.add(c) : abajo.delete(c); dispatchEvent(new KeyboardEvent(si ? 'keydown' : 'keyup', { code: c })); };

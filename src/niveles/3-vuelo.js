@@ -17,6 +17,7 @@ const ZONAS = [
 export default {
   id: 'vuelo',
   titulo: 'Panda Claus',
+  metas: ['Da la vuelta al mundo', `Entrega ${META} regalos`, 'Consigue una racha de 10'],
   ayuda: { titulo: 'Panda Claus', meta: 'Vuela por el mundo y entrega 20 regalos sin quedarte sin magia.',
     teclas: [['Dirigir el trineo', 'W A S D'], ['Lanzar un regalo', 'Espacio'], ['Pirueta para esquivar', 'E']],
     puntos: ['Apunta a las chimeneas con aro. Lanza cuando la mira se ponga verde.', 'Acertar seguido da racha y más magia.', 'Las estrellas también dan magia. Nubes, globos y cohetillos te la quitan: si se acaba, pierdes.'] },
@@ -289,10 +290,16 @@ export default {
     // ---------- Estado del vuelo ----------
     const azul = kit.azar(77), objetivoCam = new T.Vector3(), mirarA = new T.Vector3(), cA = new T.Color();
     let z = 0, px = 0, py = 17, vx = 0, vy = 0, roll = 0, pitch = 0, magia = 1, invul = 0, racha = 0, espera = 0, pirueta = 0, zona = -1, enMar = false;
+    const { golpe: DUELE } = ctx.dificultad; let mejorRacha = 0, golpes = 0;
+    if (!ctx.punto) estado.regalos = 0;
     let proxEstrella = 70, proxPeligro = 150, fase = 'vuelo', caida = 0, fijada = null, tVuelo = 0;
     hud.objetivo(`Entrega ${META} regalos en las chimeneas con aro.`);
     hud.contador('regalos', `Regalos: ${estado.regalos} / ${META}`); hud.barra('magia', 'Magia', 1);
-    camara.position.set(0, 26, -20);
+    if (ctx.punto) { // sigue desde la última ciudad
+      z = ctx.punto.zona * POR_ZONA * LARGO; magia = ctx.punto.magia; mejorRacha = ctx.punto.racha | 0; golpes = ctx.punto.golpes | 0;
+      proxEstrella = z + 70; proxPeligro = z + 150; acomodar(z);
+    }
+    camara.position.set(0, 26, z - 20);
     const tiempoCaida = (alto) => (3 + Math.sqrt(9 + 40 * Math.max(1, alto))) / 20;
 
     function apuntar() {
@@ -311,14 +318,14 @@ export default {
     function llegar(q) {
       q.o.visible = false;
       if (!q.meta) { racha = 0; hud.quitar('racha'); return; }
-      q.meta.m.visible = false; estado.regalos++; racha++; magia = Math.min(1, magia + 0.05);
+      q.meta.m.visible = false; estado.regalos++; mejorRacha = Math.max(mejorRacha, ++racha); magia = Math.min(1, magia + 0.05);
       hud.contador('regalos', `Regalos: ${estado.regalos} / ${META}`); audio.efecto('regalo'); kit.estallido(escena, q.meta.mundo, LUCES[racha % 4], 22, 7);
       if (racha > 1) hud.contador('racha', `Racha: ${racha}`);
       if (racha % 5 === 0) { magia = Math.min(1, magia + 0.1); hud.aviso(['¡Racha! Hasta las parabas aplauden', '¡Imparable! Ni Santa hace esto'][racha > 5 ? 1 : 0], 1.8); }
       if (estado.regalos === META) { audio.efecto('exito'); hud.objetivo('¡Meta cumplida! Sigue repartiendo hasta llegar a casa.'); }
     }
     function golpe(p) {
-      p.golpeo = true; invul = 1.1; magia = Math.max(0, magia - 0.12); racha = 0; hud.quitar('racha');
+      p.golpeo = true; invul = 1.1; magia = Math.max(0, magia - 0.12 * DUELE); golpes++; racha = 0; hud.destello('#ff8052'); hud.quitar('racha');
       audio.efecto('golpe'); kit.estallido(escena, nave.position, '#ff8052', 20, 6);
       hud.aviso({ nube: '¡Ay, mis bigotes!', globo: '¡Perdón, señor del globo!', cohetillo: '¡Eso quemó el traje!' }[p.tipo], 1.6);
     }
@@ -326,10 +333,10 @@ export default {
       fase = 'dialogo'; mira.visible = false; hud.objetivo('');
       const bien = estado.regalos >= META;
       await hud.dialogo([
-        { quien: 'Panda', texto: bien ? `${estado.regalos} regalos. Y ningún error en producción.` : `${estado.regalos} regalos. El resto va en el próximo parche.` },
+        { quien: 'Panda', voz: bien ? 'Regalos entregados. Y ningún error en producción.' : 'Llegué hasta aquí. El resto va en el próximo parche.', texto: bien ? `${estado.regalos} regalos. Y ningún error en producción.` : `${estado.regalos} regalos. El resto va en el próximo parche.` },
         { quien: 'Paraba', texto: '¡AAAK! ¡Se apagó la lucecita del trineo!' },
         { quien: 'Panda', texto: '¿La lucecita que decía "magia"?' },
-        { quien: 'Paraba', texto: '¡Esa misma! ¡Agárrate, colega!' },
+        { quien: 'Paraba', texto: '¡Esa misma! ¡Agarrate, puej, pariente!' },
         { quien: 'Panda', texto: 'Si se apaga la magia, seguimos sin magia. Un paso más, chicas.' }
       ]);
       fase = 'caida'; audio.efecto('alarma'); hud.aviso('¡Aterrizaje forzoso en el cuarto anillo!', 2.6);
@@ -357,7 +364,7 @@ export default {
 
     function ambiente(dt) {
       const nueva = zonaDe(Math.floor(z / LARGO)), r = z / LARGO - nueva * POR_ZONA;
-      if (nueva !== zona) { zona = nueva; enMar = false; hud.aviso(ZONAS[zona].saludo, 3); if (zona) audio.efecto('campana'); }
+      if (nueva !== zona) { zona = nueva; enMar = false; hud.aviso(ZONAS[zona].saludo, 3); if (zona) audio.efecto('campana'); if (zona && ctx.punto?.zona !== zona) ctx.guardarPunto({ zona, magia: Math.max(0.6, magia), racha: mejorRacha, golpes }); }
       if (!enMar && zona < 4 && r > 10.6) { enMar = true; hud.aviso(ZONAS[zona].mar, 2.4); }
       const c = ZONAS[zona].cielo, k = Math.min(1, dt * 0.9);
       cielo.a.value.lerp(cA.set(c[0]), k); cielo.b.value.lerp(cA.set(c[1]), k); escena.fog.color.lerp(cA.set(c[2]), k);
@@ -407,12 +414,12 @@ export default {
         if (fase === 'vuelo') {
           encuentros(dt); apuntar();
           if (input.pulsado('saltar') && espera <= 0) lanzar();
-          magia = Math.max(0, magia - dt * 0.0035); hud.barra('magia', 'Magia', magia);
+          magia = Math.max(0, magia - dt * 0.0035 * DUELE); hud.barra('magia', 'Magia', magia);
           if (z > FINAL_Z) cierre();
           else if (magia <= 0) { fase = 'fin'; ctx.fallar('Se acabó la magia y el trineo aterrizó en una hamaca.'); }
         } else if (fase === 'caida') {
           hud.barra('magia', 'Magia', 0);
-          if (caida > 2.5) { fase = 'fin'; audio.efecto('choque'); kit.estallido(escena, nave.position, '#ffb347', 60, 14); ctx.completar(); }
+          if (caida > 2.5) { fase = 'fin'; audio.efecto('choque'); kit.estallido(escena, nave.position, '#ffb347', 60, 14); ctx.completar({ metas: [true, estado.regalos >= META, mejorRacha >= 10], datos: [['Regalos', `${estado.regalos}`], ['Mejor racha', `${mejorRacha}`], ['Choques', `${golpes}`]], regalos: estado.regalos }); }
         }
       },
       dispose() { hud.quitar('magia'); hud.quitar('racha'); hud.quitar('regalos'); }

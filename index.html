@@ -15,31 +15,34 @@
   <canvas id="juego" aria-label="Escena del juego"></canvas>
   <div id="portada" class="pantalla oculto">
     <div class="portada-cabecera">
-      <div class="portada-sello"><span class="sello-icono" aria-hidden="true">✳</span><span><strong>Corporación Panda</strong><small>Departamento de guardias imposibles</small></span></div>
+      <div class="portada-sello"><span class="sello-icono" aria-hidden="true"><svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path fill="#2ee87a" d="M0 1h3v3H0zM9 1h3v3H9z"/><path fill="#f5f5f2" d="M1 3h10v7H1z"/><path fill="#161b22" d="M2 5h3v2H2zM7 5h3v2H7zM5 8h2v1H5z"/></svg></span><span><strong>Corporación Panda</strong><small>Departamento de guardias imposibles</small></span></div>
       <div class="portada-lugar"><span>Santa Cruz de la Sierra</span><strong>24 DIC <i>·</i> 38 °C</strong></div>
     </div>
     <main class="portada-contenido">
-      <div class="portada-antetitulo"><span></span> aventura navideña en 3D <b>01 — 05</b></div>
       <h1>Panda <span>Claus</span></h1>
-      <p class="portada-resumen">La oficina está vacía. Producción se cayó. Y en casa dejaron un plato servido.</p>
-      <div class="portada-reloj"><strong>23:59</strong><span>Una hora para salvar la Navidad.<br>Una noche para volver a casa.</span></div>
-      <div class="botones portada-botones">
-        <button id="jugar">Empezar la guardia <span aria-hidden="true">→</span></button>
-        <button id="viajar" class="segundo">Vuelta al Mundo <small>1 a 4 en esta pantalla</small></button>
-        <button id="en-linea" class="segundo">Jugar en línea <small>hasta 4 pantallas</small></button>
-        <button id="como" class="segundo">Cómo jugar</button>
-      </div>
-      <div class="teclas portada-teclas" aria-label="Controles">
-        <span><kbd>WASD</kbd>mover</span><span><kbd>Espacio</kbd>saltar</span><span><kbd>Shift</kbd>correr</span><span><kbd>E</kbd>usar</span><span><kbd>M</kbd>sonido</span>
-      </div>
+      <p class="portada-resumen">Producción se cayó, Santa se estrelló en la azotea y en casa ya sirvieron tu plato.</p>
+      <nav class="menu" aria-label="Menú principal">
+        <button id="jugar"><span id="jugar-texto">Empezar la guardia</span><small id="jugar-detalle">La historia, en 5 capítulos</small></button>
+        <button id="elegir"><span>Elegir capítulo</span><small id="elegir-detalle"></small></button>
+        <button id="viajar"><span>Vuelta al Mundo</span><small>De 1 a 4 en esta pantalla</small></button>
+        <button id="en-linea"><span>Jugar en línea</span><small>Hasta 4 pantallas</small></button>
+        <button id="abrir-opciones"><span>Opciones</span></button>
+        <button id="como"><span>Cómo jugar</span></button>
+      </nav>
     </main>
-    <div class="portada-pie"><span>CREADO POR <a href="https://www.corporacionpandasdev.tech" target="_blank" rel="noopener">CORPORACIÓN PANDAS DEV</a></span><span>GUARDIA NOCTURNA <i>✦</i> TURNO 03</span></div>
+    <div class="portada-pie"><span>CREADO POR <a href="https://www.corporacionpandasdev.tech" target="_blank" rel="noopener">CORPORACIÓN PANDAS DEV</a></span><span class="portada-teclas"><kbd>↑</kbd><kbd>↓</kbd> elegir <kbd>Enter</kbd> aceptar <kbd>M</kbd> sonido</span></div>
   </div>
   <div id="multi"></div>
   <div id="hud"></div>
   <div id="capitulo" class="pantalla oculto"><div></div><div></div></div>
-  <div id="fallo" class="pantalla oculto"><h2>Otra vez</h2><p id="motivo"></p><button id="reintentar">Reintentar</button></div>
-  <div id="pausa" class="pantalla oculto"><h2>En pausa</h2><div class="botones"><button id="seguir">Seguir</button><button id="como-pausa" class="segundo">Cómo jugar</button><button id="salir" class="segundo">Volver a la portada</button></div></div>
+  <div id="fallo" class="pantalla oculto capa" role="dialog" aria-modal="true" aria-labelledby="fallo-titulo"><section class="hoja">
+    <h2 id="fallo-titulo">Otra vez</h2><p id="motivo"></p><p id="fallo-pista"></p>
+    <div class="botones pie-hoja"><button id="reintentar">Reintentar</button><button id="de-cero" class="segundo">Empezar el capítulo de nuevo</button><button id="bajar" class="segundo">Jugar en Tranquila</button><button id="fallo-salir" class="segundo">Volver a la portada</button></div>
+  </section></div>
+  <div id="pausa" class="pantalla oculto capa" role="dialog" aria-modal="true" aria-labelledby="pausa-titulo"><section class="hoja">
+    <h2 id="pausa-titulo">En pausa</h2><p id="pausa-objetivo"></p><div id="pausa-metas"></div>
+    <div class="menu menu-pausa"><button id="seguir">Seguir</button><button id="repetir">Empezar el capítulo de nuevo</button><button id="opciones-pausa">Opciones</button><button id="como-pausa">Cómo jugar</button><button id="salir">Volver a la portada</button></div>
+  </section></div>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

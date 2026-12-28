@@ -8,7 +8,23 @@
 .pulsables button:last-child { width: 96px; height: 96px; font-size: 15px; background: rgb(46 232 122 / .85); }
 .pulsables button.abajo { transform: scale(.92); }
 .con-tactil .marcador { bottom: auto; top: 58px; }
-.con-tactil .dialogo { bottom: 170px; }
+.con-tactil .dialogo { bottom: 22px; }
 .con-tactil .reglas { top: 10px; transform: translateX(-50%); }
 .con-tactil .portada-teclas { display: none; }
 @media (max-width: 720px) and (min-height: 461px) { .con-tactil .marcador { top: 76px; width: max-content; } }
+.pulsables span { display: contents; } .historia .pulsables span { display: none; } .historia .pulsables button:last-child { font-size: 18px; }
+.pulsables .mirar { display: none; position: absolute; right: 19px; bottom: 112px; width: 58px; height: 58px; font-size: 14px; color: var(--claro); background: rgb(11 15 23 / .62); box-shadow: inset 0 0 0 2px rgb(245 245 242 / .35); }
+.historia.con-camara .mirar { display: block; }
+/* El botón E se enciende cuando hay algo para usar */
+.historia .pulsables [data-k="KeyE"] { opacity: .5; transition: opacity .2s, transform .2s; }
+.historia:has(.inter:not(.oculto)) .pulsables [data-k="KeyE"] { opacity: 1; transform: scale(1.14); }
+/* Mientras hablan, los controles dejan libre el lugar para el globo */
+body:has(#hud.hablando) .palanca, body:has(#hud.hablando) .pulsables { opacity: 0; pointer-events: none; }
+.pausar { position: fixed; right: 16px; top: 164px; display: flex; justify-content: center; align-items: center; gap: 5px; width: 46px; height: 46px; padding: 0; border-radius: 50%; background: var(--panel); }
+.pausar i { width: 5px; height: 17px; border-radius: 2px; background: var(--claro); }
+/* En la historia, "Cómo jugar" está dentro de la pausa. En los minijuegos quedan los dos. */
+.con-tactil.historia #boton-ayuda { display: none; }
+body:has(.pantalla:not(.oculto)) .pausar, body:has(.reglas) .pausar, body:has(.sala) .pausar, body:has(.cortina.ver) .pausar { display: none; }
+body:not(.historia) .pausar { right: 134px; top: 159px; }
+@media (min-width: 600px) { .pausar { right: 24px; top: 82px; } body:not(.historia) .pausar { right: 142px; top: 79px; } }
+@media (max-height: 520px) and (min-width: 600px) { .pausar { top: 18px; right: 164px; } body:not(.historia) .pausar { top: 15px; right: 282px; } }

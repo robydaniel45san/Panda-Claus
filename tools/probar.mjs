@@ -1,5 +1,6 @@
 // Prueba un nivel sin gráficos: node tools/probar.mjs 2-azotea [segundos]
 //               node tools/probar.mjs arenas/alaska   (minijuego con 4 bots)
+//               node tools/probar.mjs 4-camino 60 '{"cruce":2,"pasado":50}'   (desde un punto guardado)
 // Pasa los diálogos solo y mueve al jugador al azar. Sirve para cazar errores y excesos,
 // no dice si el nivel se ve bien ni si es divertido.
 import { createServer } from 'vite';
@@ -30,14 +31,15 @@ try {
   const cola = [], usados = new Set();
   const input = { arrastreX: 0, arrastreY: 0, get bloqueado() { return bloqueado; }, set bloqueado(v) { bloqueado = v; }, get ejeX() { return bloqueado ? 0 : tecla.x; }, get ejeY() { return bloqueado ? 0 : tecla.y; }, pulsado: (a) => !bloqueado && !!tecla[a], sostenido: (a) => !bloqueado && (a === 'accion' ? tecla.accion : a === 'correr') };
   const hud = {
-    get enDialogo() { return bloqueado; }, objetivo: (x) => x && console.log(`  ${t.toFixed(0)}s objetivo: ${x}`), contador() {}, barra(a, b, v) { if (!Number.isFinite(v)) throw new Error(`barra ${a}: valor ${v}`); }, quitar() {}, reloj() {}, aviso: (x) => usados.add(x), interaccion() {},
+    get enDialogo() { return bloqueado; }, objetivo: (x) => x && console.log(`  ${t.toFixed(0)}s objetivo: ${x}`), contador() {}, barra(a, b, v) { if (!Number.isFinite(v)) throw new Error(`barra ${a}: valor ${v}`); }, quitar() {}, reloj() {}, mensaje: (a, b) => usados.add(b), guia() {}, destello() {}, aviso: (x) => usados.add(x), interaccion() {},
     dialogo: (l) => new Promise((ok) => { for (const d of l) { if (typeof d.texto !== 'string') throw new Error('diálogo sin texto'); console.log(`  ${t.toFixed(0)}s ${d.quien}: ${d.texto}`); } bloqueado = true; cola.push({ t: t + l.length * 0.4, ok }); })
   };
-  const SON = new Set('salto moneda regalo golpe error exito choque alarma campana cohete paraba'.split(' ')), MUS = new Set('oficina azotea vuelo camino cena nieve tech posada gaita matsuri'.split(' '));
+  const SON = new Set('salto moneda regalo golpe error exito choque alarma campana cohete paraba paso aterriza'.split(' ')), MUS = new Set('oficina azotea vuelo camino cena nieve tech posada gaita matsuri'.split(' '));
   const audio = { efecto(n) { if (!SON.has(n)) throw new Error(`Efecto inexistente: ${n}`); }, musica(n) { if (n && !MUS.has(n)) throw new Error(`Música inexistente: ${n}`); } };
   const escena = new THREE.Scene(), camara = new THREE.PerspectiveCamera(58, 16 / 9, 0.1, 900), kit = crearKit();
   const una = (k) => (m) => { if (resultado) throw new Error(`${k} llamado después de ${resultado}`); resultado = k; console.log(`  ${t.toFixed(0)}s ${k.toUpperCase()} ${m ?? ''}`); };
-  const ctx = { THREE, escena, camara, input, hud, audio, kit, estado: { regalos: 0, piezas: 0, errores: 0 }, Jugador, crearPanda, crearSanta, completar: una('completar'), fallar: una('fallar') };
+  const ctx = { THREE, escena, camara, input, hud, audio, kit, estado: { regalos: 0, piezas: 0, errores: 0 }, Jugador, crearPanda, crearSanta, completar: (r) => { const m = r?.metas; if (def.metas && m?.length !== def.metas.length) throw new Error('completar() debe traer un resultado por cada meta'); una('completar')(m ? `metas: ${m.map((x) => (x ? 'sí' : 'no')).join(', ')}` : ''); }, fallar: una('fallar'),
+    sinAyuda() {}, reintento: !!process.argv[4], punto: process.argv[4] ? JSON.parse(process.argv[4]) : null, dificultad: { tiempo: 1, golpe: 1 }, guardarPunto(d) { console.log(`  ${t.toFixed(0)}s PUNTO ${JSON.stringify(d)}`); } };
   process.on('unhandledRejection', (e) => { console.error('ERROR en promesa:', e); process.exit(1); });
 
   console.log(`Nivel ${def.id}: ${def.titulo} (${def.hora ?? def.pais})`);
