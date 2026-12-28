@@ -1,4 +1,5 @@
 import { decorarAlaska } from '../decorado.js';
+import { vidaAlaska } from '../vida.js';
 // Alaska: guerra de bolas de nieve bajo la aurora.
 const R = 11.5, CARGA = 3;
 
@@ -8,7 +9,7 @@ export default {
   controles: { a: 'Lanzar; mantén para llegar más lejos', b: 'Tirarte de panza para esquivar' },
   puntos: ['Cada bola que acierta vale 1 punto. Al que va primero, 2.', 'Llevas hasta 3 bolas y recuperas una por segundo.', 'Los muros de nieve te cubren.'],
   dato: 'En North Pole, Alaska, las calles tienen nombres navideños y los postes parecen bastones de caramelo.',
-  segundos: 60, musica: 'azotea',
+  segundos: 60, musica: 'nieve',
   crear(ctx) {
     const { THREE, escena, kit, audio, jugadores, colisiones } = ctx, C = kit.COLORES;
     kit.vestir({ nieve: ['#eaf2fa', '#dbe8f4', '#dfeaf5'], madera: ['#5b3a22', '#6d4529', '#7a4b2a', '#4a2c18'], ladrillo: '#8a5a4a' });
@@ -52,6 +53,7 @@ export default {
     for (let i = 0; i < 9; i++) { const h = 14 + r() * 16, x = -72 + i * 18; for (let k = 0; k < 4; k++) pon(kit.caja(22 - k * 5, h / 4, 14 - k * 3, k > 1 ? '#dfeaf5' : '#50657f'), x, (k * h) / 4 - 1, -62 - (i % 2) * 8); }
     const cartel = kit.letrero('NORTH POLE, ALASKA', { ancho: 5, alto: 0.8, color: '#f5f5f2', fondo: '#8f1f2a', brillo: 0.6 }); cartel.position.set(5.5, 1.5, -14); fijo.add(cartel, kit.caja(0.2, 1.6, 0.2, '#5b3a22', { x: 3.6, z: -14.1 }), kit.caja(0.2, 1.6, 0.2, '#5b3a22', { x: 7.4, z: -14.1 }));
     decorarAlaska(kit, fijo);
+    const vida = vidaAlaska(kit, escena);
     kit.fusionar(fijo); escena.add(fijo);
 
     // Aurora: cortinas verdes que ondulan
@@ -109,6 +111,7 @@ export default {
         for (const b of bolas) if (b.m.visible && b.de !== j && b.m.position.distanceTo(j.pos) < 3.6 && Math.random() < dt * 2.2) m.b = true;
       },
       update(dt, t, jugando) {
+        vida(t);
         aurora.forEach((a, i) => { a.material.uniforms.t.value = t + i * 4; });
         cs.forEach((c, i) => { c.y -= c.v * dt; c.x += Math.sin(t + i) * dt * 0.5; if (c.y < 0) c.y = 16; o.position.set(c.x, c.y, c.z); o.updateMatrix(); copos.setMatrixAt(i, o.matrix); });
         copos.instanceMatrix.needsUpdate = true;

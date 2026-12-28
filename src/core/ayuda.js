@@ -11,10 +11,10 @@ export function ponerTeclas(padre, t) { for (const k of nombreTecla(t)) nodo('kb
 export const PORTADA = {
   titulo: 'Cómo jugar', meta: 'Hay dos maneras de jugar: la historia, para una persona, y Vuelta al Mundo, de 1 a 4.',
   teclas: [['Moverte', 'W A S D'], ['Saltar o lanzar', 'Espacio'], ['Usar o segundo botón', 'E'], ['Correr', 'Shift'], ['Girar la cámara', 'Mouse']],
-  puntos: ['Historia: 5 capítulos seguidos. Si pierdes, reintentas el mismo capítulo.', 'Vuelta al Mundo: 6 minijuegos en esta pantalla, con teclado o mandos.', 'Jugar en línea: lo mismo, cada quien desde su computadora o celular.']
+  puntos: ['Historia: 5 capítulos seguidos. Si pierdes, reintentas el mismo capítulo.', 'Vuelta al Mundo: un minijuego por país en esta pantalla, con teclado o mandos.', 'Jugar en línea: lo mismo, cada quien desde su computadora o celular.']
 };
 export const TORNEO = {
-  titulo: 'Vuelta al Mundo', meta: 'Seis países, seis minijuegos. Gana quien junte más chispas al final del viaje.',
+  titulo: 'Vuelta al Mundo', meta: 'Un minijuego en cada país. Gana quien junte más chispas al final del viaje.',
   teclas: [['Moverte', 'W A S D'], ['Primer botón', 'Espacio'], ['Segundo botón', 'E']],
   puntos: ['En cada país, el 1.º gana 4 chispas, el 2.º 3, el 3.º 2 y el 4.º 1.', 'Los puestos que nadie ocupa los juegan bots.', 'En la misma pantalla, la segunda persona usa las flechas, Enter y Shift derecho. También sirven los mandos.']
 };

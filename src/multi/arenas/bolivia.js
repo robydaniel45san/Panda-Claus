@@ -14,11 +14,40 @@ export default {
     kit.horizonte(escena, { dentro: 16, y: -0.62, suelo: '#7d5a48', tipo: 'ciudad', color: '#5a3b4e', alto: 9, semilla: 11 });
     kit.motas(escena, { n: 70, color: '#ffd46a', tam: 0.2, alto: 9 });
     const fijo = new THREE.Group(), colisiones = ctx.colisiones, r = kit.azar(93);
+    const fusionarColorido = (grupo, rugosidadUnica = false) => {
+      grupo.updateMatrixWorld(true);
+      const inversa = grupo.matrixWorld.clone().invert(), lotes = new Map(), quitar = [];
+      grupo.traverse((o) => {
+        if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material)) return;
+        const m = o.material;
+        if (m.map || m.emissiveMap || m.emissive?.r || m.emissive?.g || m.emissive?.b) return;
+        const rugosidad = rugosidadUnica ? 0.85 : m.roughness, clave = `${rugosidad}|${o.castShadow}`;
+        if (!lotes.has(clave)) lotes.set(clave, { rugosidad, sombra: o.castShadow, posicion: [], normal: [], color: [] });
+        const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(inversa.clone().multiply(o.matrixWorld));
+        const l = lotes.get(clave), color = m.color, vertexColor = g.attributes.color;
+        for (let i = 0; i < g.attributes.position.count; i++) {
+          l.posicion.push(g.attributes.position.getX(i), g.attributes.position.getY(i), g.attributes.position.getZ(i));
+          l.normal.push(g.attributes.normal.getX(i), g.attributes.normal.getY(i), g.attributes.normal.getZ(i));
+          l.color.push(color.r * (vertexColor?.getX(i) ?? 1), color.g * (vertexColor?.getY(i) ?? 1), color.b * (vertexColor?.getZ(i) ?? 1));
+        }
+        quitar.push(o); g.dispose();
+      });
+      for (const o of quitar) { o.removeFromParent(); o.geometry.dispose(); }
+      for (const l of lotes.values()) {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(l.posicion, 3));
+        g.setAttribute('normal', new THREE.Float32BufferAttribute(l.normal, 3));
+        g.setAttribute('color', new THREE.Float32BufferAttribute(l.color, 3));
+        const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: l.rugosidad }));
+        m.castShadow = l.sombra; m.receiveShadow = true; grupo.add(m);
+      }
+      return grupo;
+    };
     // Plaza amplia y edificios al fondo.
     fijo.add(kit.caja(62, 0.5, 34, '#c28b68', { y: -0.5, textura: 'baldosa' }), kit.caja(62, 0.2, 34, '#583c37', { y: -0.76 }));
     colisiones.push(kit.colision(0, -0.5, 0, 62, 0.5, 34));
     fijo.add(kit.guirnalda([-13, 14, -13], [-3, 9.4, -13], 16), kit.guirnalda([3, 9.4, -13], [13, 14, -13], 16));
-    { const a = kit.arbolNavidad(5.4); a.position.set(0, 0, -8); escena.add(a); }
+    { const a = kit.arbolNavidad(5.4); a.position.set(0, 0, -8); fijo.add(a); }
     for (const x of [-23, 23]) {
       const pal = kit.palmera(8); pal.position.set(x * 0.72, 0, -3); fijo.add(pal);
     }
@@ -36,7 +65,6 @@ export default {
       fijo.add(kit.caja(0.18, 4, 0.18, '#58372f', { x, y: 0, z: 2 }));
       fijo.add(kit.esfera(0.4, '#ffd273', { x, y: 3.9, z: 2, emisivo: '#ffb63d', intensidad: 1.8 }));
     }
-    kit.fusionar(fijo); escena.add(fijo);
     escena.add(kit.charcos([[-27, 2, 5], [27, 2, 5], [-13, 2, 5], [13, 2, 5], [0, -8, 7], [0, -11.5, 6]], '#ffb45a', 0.5, 0.02));
 
     // Santa Cruz alrededor de la plaza: la catedral, el Cristo, la misión de Concepción y el perezoso en su toborochi
@@ -45,7 +73,8 @@ export default {
     lugar(crearCatedral(kit), 0, 0, -16); lugar(crearCristo(kit), -31, -0.6, -27, 0, 1.35);
     lugar(crearMision(kit), 33, -0.6, -27, -0.35); lugar(crearCampanario(kit), 33, -0.6, -27, -0.35);
     lugar(crearPerezoso(kit), 21.2, 4.3, -3.4, -0.3, 1.7);
-    escena.add(kit.fusionar(lugares));
+    fijo.add(lugares);
+    fusionarColorido(fijo); escena.add(fijo);
 
     const xP = [-9, -3, 3, 9], posteH = 14.5, posteG = new THREE.Group();
     for (let i = 0; i < 4; i++) {
@@ -58,7 +87,7 @@ export default {
       }
       posteG.add(kit.regalo(col, '#ffd34f', 0.85)); posteG.children[posteG.children.length - 1].position.set(x, posteH + 0.22, 0);
     }
-    kit.fusionar(posteG); escena.add(posteG);
+    fijo.add(posteG); fusionarColorido(fijo);
 
     // Vecinas y vecinos celebran junto al mercado, cada uno con ropa distinta.
     const gente = [];
@@ -69,7 +98,7 @@ export default {
       p.grupo.position.set(x, 0, z); p.grupo.rotation.y = ry;
       // Cada panda se funde en pocas mallas (sin lo oculto) y salta entero
       p.animar('quieto', 0.016); const ocultos = []; p.grupo.traverse((o) => { if (!o.visible) ocultos.push(o); }); ocultos.forEach((o) => o.removeFromParent());
-      kit.fusionar(p.grupo); escena.add(p.grupo); gente.push(p.grupo);
+      fusionarColorido(p.grupo, true); escena.add(p.grupo); gente.push(p.grupo);
     }
     // Las leyendas: el Duende entre la gente y la Viudita, que flota aparte bajo el toborochi
     const [duende, viudita] = [['duende', 18, 10.5, -0.35], ['viudita', -19.4, 5, 0.45]].map(([id, x, z, ry]) => {

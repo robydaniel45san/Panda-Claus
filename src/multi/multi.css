@@ -59,3 +59,4 @@ body:has(.reglas) .palanca, body:has(.reglas) .pulsables button:first-child { op
   .con-tactil .codigo strong { font-size: 40px; }
 }
 @media (max-height: 520px) { .con-tactil .reglas .puesto { display: flex; gap: 8px; align-items: baseline; justify-content: center; padding: 2px 8px; } .con-tactil .reglas .puesto strong { font-size: 15px; } }
+.corte { position: fixed; z-index: 60; left: 50%; top: 14px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); background: #10141b; color: var(--dorado); padding: 10px 18px; font-weight: 700; text-align: center; }

@@ -11,29 +11,36 @@ function sembrado(a) { return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imu
 export async function buscarSala(no = '') { const r = await fetch(`/sala/rapida?no=${no}`, { cache: 'no-store' }); if (!r.ok) throw new Error('sin sala'); return (await r.json()).codigo; }
 
 // modo: 'crear', 'rapida' o '' para entrar con un código
-export function conectar(codigo, modo, { alCambiar, alEmpezar, alCaer }) {
-  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/sala/${codigo}${modo ? `?${modo}` : ''}`);
+export function conectar(codigo, modo, { alCambiar, alEmpezar, alReincorporar, alCaer }) {
+  let clave = sessionStorage.getItem(`sala:${codigo}`) || '', ws, reintento = 0, reintentar = null, inicioReintento = 0, socketId = 0, falloActivo = false, fuera = false, entrada = false, partida = false, silencio = 0;
   const locales = crearDispositivos();
   const puestos = [0, 1, 2, 3].map((i) => ({ i, bot: true, tu: false, nombre: 'En línea', teclas: locales.lista[0].teclas, estado: vacio() }));
   let cola = [], abierta = false, n = 0, corriendo = false, buscando = null, acum = 0, tic = 0, semilla = 0, ultimo = '', toque = 0, proximo = 0, pasoActual = null, muestras = new Map(), ajustes = [], cerrada = false;
+  let caida = null;
   function vacio() { return { x: 0, y: 0, a: false, b: false, aSost: false, bSost: false }; }
-  const mandar = (o) => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); };
+  const mandar = (o) => { if (ws?.readyState === 1) ws.send(JSON.stringify(o)); };
 
   const red = {
-    codigo, yo: 0, jefe: 0, ocupados: [false, false, false, false], jugadores: 0, publica: false, inicia: 0, chispas: null, puestos, desfases: 0, vigia: null,
-    get enPartida() { return n > 0 || buscando !== null; }, get corriendo() { return corriendo; }, get cerrada() { return cerrada; }, get atraso() { return cola.length; }, get n() { return n; },
+    codigo, yo: 0, jefe: 0, ocupados: [false, false, false, false], jugadores: 0, publica: false, inicia: 0, chispas: null, puestos, desfases: 0, vigia: null, turno: 0,
+    // Se cortó la conexión a mitad de partida: mira la escena congelada hasta entrar en la siguiente
+    get fuera() { return fuera; },
+    get enPartida() { return n > 0 || buscando !== null || fuera; }, get corriendo() { return corriendo; }, get cerrada() { return cerrada; }, get atraso() { return cola.length; }, get n() { return n; },
     // Lo que el torneo ve como controles: el estado lo pone la red en cada paso
     dispositivos: { lista: puestos, leer() {}, cerrar() {} },
     empezar() { mandar({ t: 'empezar' }); },
-    terminar() { mandar({ t: 'fin', n }); n = 0; corriendo = false; cola = []; buscando = null; },
+    terminar() { mandar({ t: 'fin', n }); n = 0; corriendo = false; cola = []; buscando = null; partida = fuera = entrada = false; },
     cortar() { corriendo = false; },
     // Avisa que la escena cargó y espera a los demás
-    lista(chispas) {
+    // turno: el de la escena que pregunta. Una que quedó cargando cuando se cortó la conexión ya no cuenta.
+    lista(chispas, turno = red.turno) {
+      if (turno !== red.turno || fuera) return Promise.resolve();
+      if (entrada) { entrada = false; corriendo = true; return Promise.resolve(); }
       n++; mandar({ t: 'listo', n, chispas });
       return new Promise((ok) => { buscando = ok; buscar(); });
     },
     // Crea la escena con el mismo azar en todas partes
-    sembrar(f) { Math.random = sembrado(1234 + n); try { return f(); } finally { Math.random = azarReal; } },
+    sembrar(f) { Math.random = sembrado(1234 + n - +entrada); // al volver, n ya es el de esta escena; para los demás subió después de crearla
+      try { return f(); } finally { Math.random = azarReal; } },
     // Una vez por cuadro de pantalla: manda mis botones y avanza lo que haya llegado
     correr(dt, paso) {
       enviarLocal();
@@ -46,15 +53,23 @@ export function conectar(codigo, modo, { alCambiar, alEmpezar, alCaer }) {
         acum -= PASO; if (performance.now() > hasta) { acum = Math.min(acum, PASO); break; }
       }
     },
-    cerrar() { if (cerrada) return; cerrada = true; corriendo = false; buscando = null; locales.cerrar(); ws.close(); }
+    cerrar(quitarClave = true) { if (cerrada) return; cerrada = true; corriendo = false; buscando = null; clearTimeout(reintentar); clearInterval(vigilante); if (quitarClave) sessionStorage.removeItem(`sala:${codigo}`); locales.cerrar(); cortarWs(quitarClave ? 1000 : 4001, quitarClave ? 'salida' : 'corte'); }
   };
 
+  // El navegador solo acepta 1000 o de 3000 a 4999
+  function cortarWs(codigo, motivo) { try { ws?.close(codigo, motivo); } catch { /* ya estaba cerrada */ } }
+  function quedarFuera() { fuera = true; corriendo = entrada = false; cola = []; const ok = buscando; buscando = null; ok?.(); }
+  function empezarEscena(m) { n = m.n; semilla = m.semilla; red.chispas = m.chispas; tic = 0; acum = 0; pasoActual = null; muestras.clear(); ajustes = []; puestos.forEach((p, i) => { p.bot = !m.humanos[i]; }); }
+  // Vuelve a la partida: las posiciones empiezan a correr cuando su escena termina de cargar
+  function entrar(m) { cola = []; empezarEscena(m); fuera = false; entrada = partida = true; red.turno++; alReincorporar?.({ n, chispas: [...m.chispas] }); }
   function buscar() {
     if (!buscando) return;
     while (cola.length) {
-      const m = cola.shift();
+      const va = cola.findIndex((m) => !Array.isArray(m) && m.t === 'va');
+      if (va < 0) return;
+      cola.splice(0, va); const m = cola.shift();
       if (m.t !== 'va' || m.n < n) continue;
-      n = m.n; semilla = m.semilla; red.chispas = m.chispas; tic = 0; acum = 0; pasoActual = null; muestras.clear(); ajustes = []; corriendo = true;
+      empezarEscena(m); corriendo = true;
       const ok = buscando; buscando = null; ok(); return;
     }
   }
@@ -95,17 +110,35 @@ export function conectar(codigo, modo, { alCambiar, alEmpezar, alCaer }) {
     mandar({ t: 'e', x, y, s, p: toque }); ultimo = k; toque = 0; proximo = ahora + 24;
   }
 
+  function abrir() {
+  falloActivo = false;
+  const id = ++socketId;
+  const consulta = clave ? `?clave=${encodeURIComponent(clave)}` : modo ? `?${modo}` : '';
+  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/sala/${codigo}${consulta}`);
   ws.addEventListener('message', (e) => {
+    if (id !== socketId) return; silencio = 0;
     const m = JSON.parse(e.data);
-    if (Array.isArray(m)) { if (n) cola.push(m); return; }
-    if (m.t === 'sala') { abierta = true; red.yo = m.yo; red.jefe = m.jefe; red.ocupados = m.puestos; red.publica = !!m.publica; red.inicia = m.faltan == null ? 0 : performance.now() + m.faltan; puestos.forEach((p, i) => { p.tu = i === m.yo; p.nombre = p.tu ? 'Tú' : 'En línea'; }); alCambiar(red); }
-    else if (m.t === 'empieza') { red.jugadores = m.jugadores; puestos.forEach((p, i) => { p.bot = i >= m.jugadores; }); n = 0; cola = []; alEmpezar(red); }
-    else if (m.t === 'va') { cola.push(m); buscar(); }
+    if (Array.isArray(m)) { if (n && !fuera) cola.push(m); return; }
+    if (m.t === 'sala') { abierta = true; falloActivo = false; reintento = 0; inicioReintento = 0; if (m.clave) { clave = m.clave; sessionStorage.setItem(`sala:${codigo}`, clave); } red.yo = m.yo; red.jefe = m.jefe; red.ocupados = m.puestos; red.publica = !!m.publica; red.inicia = m.faltan == null ? 0 : performance.now() + m.faltan; if (m.reingreso) quedarFuera(); else if (m.fase === 'sala' && fuera) { fuera = partida = false; n = 0; alReincorporar?.({ n: 0 }); } puestos.forEach((p, i) => { p.tu = i === m.yo; p.nombre = p.tu ? 'Tú' : 'En línea'; }); alCambiar(red); }
+    else if (m.t === 'empieza') { red.jugadores = m.jugadores; puestos.forEach((p, i) => { p.bot = i >= m.jugadores; }); n = 0; cola = []; partida = true; alEmpezar(red); }
+    else if (m.t === 'va') { if (fuera) entrar(m); else { cola.push(m); buscar(); } }
     else if (m.t === 'ajuste') { if (ajustes.length < 20 && Array.isArray(m.f) && m.f.length === 4 && m.f.every((f) => Array.isArray(f) && f.length === 4 && f.every(Number.isFinite))) ajustes.push(m); }
-    else if (m.t === 'no') { const c = cerrada; red.cerrar(); if (!c) alCaer(m.motivo); }
+    else if (m.t === 'no') { const motivo = m.motivo, c = cerrada; sessionStorage.removeItem(`sala:${codigo}`); red.cerrar(); if (!c) alCaer(motivo === 'No se pudo reconectar.' ? 'La reserva venció. Vuelve a entrar a la sala.' : motivo); }
   });
-  const caer = () => { if (cerrada) return; red.cerrar(); alCaer(abierta ? 'Se cortó la conexión con la sala.' : 'No se pudo conectar. Revisa tu internet e intenta de nuevo.'); };
+  const caer = () => {
+    if (cerrada || id !== socketId || falloActivo) return; falloActivo = true; silencio = 0; corriendo = false; if (partida) quedarFuera(); cortarWs(4001, 'corte');
+    if (!abierta && !clave) { red.cerrar(); alCaer('No se pudo conectar. Revisa tu internet e intenta de nuevo.'); return; }
+    if (!inicioReintento) { inicioReintento = performance.now(); alCaer('Reconectando…'); }
+    const transcurrido = performance.now() - inicioReintento;
+    if (transcurrido >= 45000) { red.cerrar(false); alCaer('No se pudo reconectar en 45 segundos. Vuelve a entrar a la sala.'); return; }
+    const demora = Math.min(8000, 500 * 2 ** reintento++, 45000 - transcurrido);
+    reintentar = setTimeout(() => { if (!cerrada) abrir(); }, demora);
+  };
+  caida = caer; ws.addEventListener('close', caer); ws.addEventListener('error', caer);
+  }
+  // Sin wifi el navegador puede tardar un minuto en avisar. En partida llegan 30 mensajes por segundo: seis segundos sin ninguno es un corte.
+  const vigilante = setInterval(() => { if (corriendo && ++silencio > 6) caida?.(); }, 1000);
+  abrir();
   window.__red = red; // para pruebas
-  ws.addEventListener('close', caer); ws.addEventListener('error', caer);
   return red;
 }

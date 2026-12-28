@@ -1,4 +1,5 @@
 import { decorarJapon } from '../decorado.js';
+import { vidaJapon } from '../vida.js';
 // Daruma-san ga koronda: avanza por la calle cuando Daruma mira al otro lado.
 export default {
   id: 'japon', pais: 'Japón', titulo: 'Daruma-san ga koronda', lugar: [139, 36],
@@ -56,6 +57,7 @@ export default {
     // Va fuera de "fijo": tiene que poder darse vuelta
     kit.fusionar(daruma); daruma.position.set(0, 0, -28); daruma.scale.setScalar(1.35); daruma.rotation.y = Math.PI; escena.add(daruma);
     decorarJapon(kit, fijo);
+    const vida = vidaJapon(kit, escena);
     kit.fusionar(fijo); escena.add(fijo);
 
     const inicioZ = 20, metaZ = -22, largo = inicioZ - metaZ, random = kit.azar(29);
@@ -88,6 +90,7 @@ export default {
         }
       },
       update(dt, t, jugando) {
+        vida(t);
         if (jugando) {
           relojFase -= dt;
           if (fase === 'canta') {

@@ -1,4 +1,5 @@
 import { decorarMexico } from '../decorado.js';
+import { vidaMexico } from '../vida.js';
 // Posada en el patio: romper la piñata y juntar la fruta.
 export default {
   id: 'mexico', pais: 'México', titulo: 'La piñata', lugar: [-99, 19],
@@ -55,6 +56,7 @@ export default {
       poner(kit.caja(0.9, 1.7, 0.7, c), x, 1.6, -12.4); poner(kit.esfera(0.34, '#efc38f'), x, 3.3, -12.4);
     }
     decorarMexico(kit, fijo);
+    const vida = vidaMexico(kit, escena);
     kit.fusionar(fijo); escena.add(fijo);
 
     // Piñata móvil de siete picos, con cuerda y flecos de papel.
@@ -94,6 +96,7 @@ export default {
         if (j.i === 2 && r() < dt * 0.45) m.a = true;
       },
       update(dt, t, jugando) {
+        vida(t);
         const balance = Math.sin(t * (0.8 + ciclo * 0.08)) * (0.42 + Math.min(1.1, golpes * 0.075));
         pi.position.set(Math.sin(t * (0.55 + ciclo * 0.06)) * (0.45 + golpes * 0.08), 4 + Math.sin(t * 1.25 + ciclo) * 0.38, Math.sin(t * 0.7) * 0.5);
         pi.rotation.z = balance; pi.rotation.x = Math.sin(t * 0.9) * 0.17;

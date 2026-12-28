@@ -1,4 +1,5 @@
 // Sonido generado por código. Las melodías son villancicos de dominio público.
+import { TEMAS_PAISES } from './temas.js';
 const N = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 const nota = (s) => { const m = s.match(/^([A-G])(#?)(\d)$/); return 440 * 2 ** ((N[m[1]] + (m[2] ? 1 : 0) + (m[3] - 4) * 12 - 9) / 12); };
 
@@ -8,6 +9,7 @@ const DECK = 'G4:3 F4:1 E4:2 D4:2 C4:2 D4:2 E4:2 C4:2 D4:1 E4:1 F4:1 D4:1 E4:3 D
 const NOCHE = 'G4:3 A4:1 G4:2 E4:6 G4:3 A4:1 G4:2 E4:6 D5:4 D5:2 B4:6 C5:4 C5:2 G4:6 A4:4 A4:2 C5:3 B4:1 A4:2 G4:3 A4:1 G4:2 E4:6 A4:4 A4:2 C5:3 B4:1 A4:2 G4:3 A4:1 G4:2 E4:6 D5:4 D5:2 F5:3 D5:1 B4:2 C5:6 E5:6 C5:2 G4:2 E4:2 G4:3 F4:1 D4:2 C4:6 -:6';
 const DESEO = 'G4:2 C5:2 C5:1 D5:1 C5:1 B4:1 A4:2 A4:2 A4:2 D5:2 D5:1 E5:1 D5:1 C5:1 B4:2 G4:2 G4:2 E5:2 E5:1 F5:1 E5:1 D5:1 C5:2 A4:2 G4:1 G4:1 A4:2 D5:2 B4:2 C5:4';
 const TEMAS = {
+  ...TEMAS_PAISES,
   oficina: { m: NOCHE, corchea: 0.21, onda: 'triangle', bajo: 0.35 },
   azotea: { m: DECK, corchea: 0.17, onda: 'square', bajo: 0.6 },
   vuelo: { m: JINGLE, corchea: 0.135, onda: 'square', bajo: 0.8 },

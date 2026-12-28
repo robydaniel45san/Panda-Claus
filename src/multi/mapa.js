@@ -21,11 +21,21 @@ export function crearMapa(kit) {
   const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: 0.9 }), celdas.length);
   const o = new THREE.Object3D(), c = new THREE.Color(), r = kit.azar(3);
   celdas.forEach(([lon, lat], i) => {
-    o.position.copy(enMapa([lon, lat])); o.scale.y = 0.22 + r() * 0.16; o.updateMatrix(); m.setMatrixAt(i, o.matrix);
-    c.set(lat > 60 || lat < -50 ? '#e6eef6' : Math.abs(lat) < 24 ? '#2fa75c' : lat > 48 ? '#7fb79a' : '#55a865').offsetHSL(0, 0, (r() - 0.5) * 0.06);
+    const relieve = (lon < -68 && lon > -81 && lat < 12 && lat > -48) || (lon > 5 && lon < 42 && lat > 27 && lat < 47) || (lon > 72 && lon < 102 && lat > 25 && lat < 38) || (lon > 78 && lon < 100 && lat > 27 && lat < 36);
+    o.position.copy(enMapa([lon, lat])); o.scale.y = relieve ? 0.48 + r() * 0.5 : 0.22 + r() * 0.16; o.updateMatrix(); m.setMatrixAt(i, o.matrix);
+    c.set(lat > 60 || lat < -50 || (relieve && r() > 0.45) ? '#e6eef6' : Math.abs(lat) < 24 ? '#2fa75c' : lat > 48 ? '#7fb79a' : relieve ? '#7b806c' : '#55a865').offsetHSL(0, 0, (r() - 0.5) * 0.06);
     m.setColorAt(i, c);
   });
   m.receiveShadow = m.castShadow = true; m.frustumCulled = false;
   g.add(m, kit.caja(46, 0.3, 24, '#1d3f73', { y: -0.34, z: 0.2 }), kit.caja(46.8, 0.5, 24.8, '#6b4226', { y: -0.6, z: 0.2 }));
+  const olas = new THREE.InstancedMesh(new THREE.BoxGeometry(0.52, 0.025, 0.1), new THREE.MeshStandardMaterial({ color: '#4e91c7', roughness: 0.55, emissive: '#183d68', emissiveIntensity: 0.25 }), 320);
+  const ola = new THREE.Object3D(); let n = 0;
+  for (let z = -10.5; z <= 10.5; z += 1.5) for (let x = -21; x <= 21; x += 2.1) {
+    const lon = x / K, lat = 14 - (z + 0.2) / (K * 1.25);
+    if (TIERRA.some((p) => dentro(lon, lat, p))) continue;
+    ola.position.set(x, -0.02, z + 0.2); ola.rotation.y = ((n % 3) - 1) * 0.13; ola.updateMatrix(); olas.setMatrixAt(n++, ola.matrix);
+  }
+  olas.count = n; olas.receiveShadow = false; g.add(olas);
+  kit.fusionar(g);
   return g;
 }

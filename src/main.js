@@ -84,8 +84,8 @@ async function volverAPortada() {
 
 // Abre cualquier escena jugable: capítulos, sala, mapa o minijuegos
 async function abrir(def, { etiqueta = '', seguir, reintento = false, breve = false, pagina = null, enLinea = null }) {
-  // En línea la partida puede empezar mientras todavía se abre la sala: se espera el turno
-  while (enLinea && cambiando) { await espera(40); if (enLinea.cerrada) return; }
+  // En Vuelta al Mundo la partida puede empezar mientras todavía se abre la sala: se espera el turno
+  while ((enLinea || breve) && cambiando) { await espera(40); if (enLinea?.cerrada) return; }
   if (cambiando) return;
   cambiando = true; red?.cortar();
   hud.cortina(true); await espera(450);

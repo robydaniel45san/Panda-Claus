@@ -2,12 +2,15 @@ import * as THREE from 'three';
 import './multi.css';
 import { Luchador, PANDAS, crearDispositivos } from './luchador.js';
 import { crearMapa, enMapa } from './mapa.js';
+import { crearEscenaSala, crearEscenaMapa, crearEscenaPodio } from './escenas.js';
 import { cuerpo, nombreTecla, TORNEO } from '../core/ayuda.js';
 import { buscarSala, conectar, codigoNuevo } from './red.js';
 
 const modulos = import.meta.glob('./arenas/*.js');
 // Orden del viaje. Los archivos que no existan todavía se saltan.
-const RUTA = ['alaska', 'silicon', 'mexico', 'venezuela', 'japon', 'bolivia'];
+const RUTA = ['alaska', 'silicon', 'mexico', 'venezuela', 'alemania', 'japon', 'australia', 'bolivia'];
+// Dónde va el letrero de cada país en el mapa, respecto de su parada
+const LETREROS = { alaska: [-1.6, -1.05], silicon: [1.7, -0.8], mexico: [-1.7, 0.85], venezuela: [1.8, 0.9], alemania: [1.5, -1.1], japon: [1.5, -1.25], australia: [-1.5, 1.25], bolivia: [-1.5, 1.25] };
 const PREMIO = [4, 3, 2, 1];
 // Al salir, la escena sigue viva mientras baja la cortina: necesita unos controles que no hagan nada
 const SIN_CONTROLES = { lista: [], leer() {}, cerrar() {} };
@@ -26,10 +29,12 @@ function clasificar(jugadores, campo) {
 
 export function crearTorneo({ abrir, salir }) {
   const raiz = document.getElementById('multi');
-  let dispositivos = SIN_CONTROLES, puestos = [], chispas = [0, 0, 0, 0], arenas = [], parada = 0, red = null;
+  let dispositivos = SIN_CONTROLES, puestos = [], chispas = [0, 0, 0, 0], arenas = [], parada = 0, red = null, carga = Promise.resolve(), corte = null;
 
   const limpiar = () => raiz.replaceChildren();
-  function terminarTodo() { limpiar(); dispositivos.cerrar(); dispositivos = SIN_CONTROLES; red?.cerrar(); red = null; }
+  // Fuera de #multi, para que ninguna escena lo borre al cargar
+  function avisarCorte(texto) { corte ??= nodo('div', 'corte', document.body); corte.textContent = texto; corte.hidden = !texto; }
+  function terminarTodo() { limpiar(); if (corte) avisarCorte(''); dispositivos.cerrar(); dispositivos = SIN_CONTROLES; red?.cerrar(); red = null; }
   const nombreDe = (i) => `${PANDAS[i].nombre}${red && puestos[i]?.tu ? ' (tú)' : ''}`;
   const comoJugar = (d) => ({ titulo: d.titulo, meta: d.regla, teclas: [...(d.quieto ? [] : [['Moverte', 'W A S D', 'mover']]), [d.controles.a, 'Espacio', 'a'], ...(d.controles.b ? [[d.controles.b, 'E', 'b']] : [])], puntos: d.puntos });
   const ESPERA_REGLAS = 16; // segundos, solo en línea
@@ -37,20 +42,15 @@ export function crearTorneo({ abrir, salir }) {
 
   // ---------- Sala ----------
   function escenario({ escena, camara, kit, audio }) {
-    kit.noche(escena, { arriba: '#0d1a3f', abajo: '#6b4a9e', niebla: '#3d3570', luz: '#ffe9cf', ambiente: '#b3b0ff', piso: '#6a5a80', relleno: 1.3, aurora: '#5a4bd6' });
-    kit.horizonte(escena, { y: -0.05, suelo: '#e4ebf6', textura: 'nieve', tipo: 'pinos', color: '#1f4d4a', nieve: '#e9f1f8', cerca: 24, lejos: 46, cuantos: 60, hueco: (x, z) => z > 6 });
-    kit.motas(escena, { n: 140, color: '#ffffff', tam: 0.1, ancho: 26, alto: 9, fondo: 16, caida: 0.6, vaiven: 0.5, titila: 0 });
-    escena.add(kit.charcos([[-7, -5, 4], [7.4, -4, 4.5], [-10, 1, 4], [10.5, 2, 4.5]], '#ffb45a', 0.4, 0));
-    [[-7, -5], [7.4, -4], [-10, 1], [10.5, 2]].forEach(([x, z], i) => { const a = kit.arbolNavidad( 4 + (i % 2)); a.position.set(x, 0, z); escena.add(a); });
-    escena.add(kit.guirnalda([-9, 5.4, -3], [9, 5.4, -3], 26));
+    const { update: animar } = crearEscenaSala(kit, escena);
     camara.position.set(0, 3, 9.4); camara.lookAt(0, -0.1, 0);
     audio.musica('vuelo'); limpiar();
-    return PANDAS.map((_, i) => { const j = new Luchador(i, { humano: false, escena }); j.poner(-4.5 + i * 3, 0, 0, 0); return j; });
+    return { js: PANDAS.map((_, i) => { const j = new Luchador(i, { humano: false, escena }); j.poner(-4.5 + i * 3, 0, 0, 0); return j; }), animar };
   }
   const sala = {
     id: 'sala', titulo: 'Vuelta al Mundo', ayuda: TORNEO,
     crear(ctx) {
-      const { escena, kit, audio } = ctx, js = escenario(ctx);
+      const { escena, kit, audio } = ctx, { js, animar } = escenario(ctx);
       puestos = [];
       const caja = nodo('div', 'sala', raiz);
       nodo('h2', '', caja, 'Vuelta al Mundo');
@@ -61,7 +61,8 @@ export function crearTorneo({ abrir, salir }) {
       const b = nodo('button', '', caja, 'Empezar el viaje'); b.disabled = true;
       let listo = false;
       b.addEventListener('click', () => { if (!listo && puestos.length) { listo = true; limpiar(); chispas = [0, 0, 0, 0]; parada = 0; ctx.completar(); } });
-      return { update(dt) {
+      return { update(dt, t) {
+        animar(dt, t);
         dispositivos.leer();
         for (const d of dispositivos.lista) {
           if (!d.estado.a || puestos.includes(d) || puestos.length >= 4) continue;
@@ -80,7 +81,7 @@ export function crearTorneo({ abrir, salir }) {
   const salaEnLinea = (codigo = null) => ({
     id: 'sala-en-linea', titulo: 'Jugar en línea', ayuda: TORNEO,
     crear(ctx) {
-      const { escena, kit, audio } = ctx, js = escenario(ctx);
+      const { escena, kit, audio } = ctx, { js, animar } = escenario(ctx);
       const caja = nodo('div', 'sala sala-red', raiz);
       let antes = [false, false, false, false], intentos = 0, nota = null, dicho = '';
       const enlace = () => `${location.origin}${location.pathname}?sala=${red.codigo}`;
@@ -93,9 +94,18 @@ export function crearTorneo({ abrir, salir }) {
       function unir(c, modo) {
         caja.replaceChildren(); nodo('h2', '', caja, modo === 'crear' ? 'Creando la sala…' : modo === 'rapida' ? 'Buscando jugadores…' : `Entrando a la sala ${c}…`);
         const propia = conectar(c, modo, {
-          alCambiar() { if (red === propia && !red.enPartida && caja.isConnected) pintar(); },
-          alEmpezar() { if (red !== propia) return; dispositivos = red.dispositivos; puestos = red.puestos.slice(0, red.jugadores); chispas = [0, 0, 0, 0]; parada = 0; limpiar(); viajar(); },
+          alCambiar() { if (red !== propia) return; avisarCorte(red.fuera ? 'Conexión recuperada. Entras cuando empiece la siguiente parada.' : ''); if (caja.isConnected && !red.enPartida) pintar(); },
+          alEmpezar() { if (red !== propia) return; dispositivos = red.dispositivos; puestos = red.puestos.slice(); chispas = [0, 0, 0, 0]; parada = 0; limpiar(); viajar(); },
+          alReincorporar({ n, chispas: suyas }) {
+            if (red !== propia) return; avisarCorte('');
+            // La partida terminó mientras no estaba: de vuelta a la sala, cuando acabe de cargar lo que hubiera
+            if (!n || n > arenas.length * 2 + 1) { if (n) red.terminar(); carga.then(() => { if (red === propia) acabarViaje(); }); return; }
+            dispositivos = red.dispositivos; puestos = red.puestos.slice(); chispas = [...suyas]; parada = Math.min(arenas.length - 1, (n - 1) >> 1);
+            if (n > arenas.length * 2) premiar(); else if (n % 2) viajar(); else jugar();
+          },
           alCaer(motivo) {
+            if (motivo === 'Reconectando…') { if (red === propia) avisarCorte(motivo); return; }
+            avisarCorte('');
             if (red !== propia) return; red = null;
             if (modo && motivo === 'ocupada' && ++intentos < 5) { if (modo === 'crear') unir(codigoNuevo(), 'crear'); else rapida(c); return; }
             if (caja.isConnected) { inicio(motivo === 'ocupada' ? 'No se pudo abrir la sala. Intenta de nuevo.' : motivo); return; }
@@ -135,7 +145,7 @@ export function crearTorneo({ abrir, salir }) {
       }
       if (red) pintar(); else if (codigo) unir(codigo, ''); else inicio();
       const piso = [kit.colision(0, -1, 0, 40, 1, 30)];
-      return { update(dt) { if (red?.inicia && nota) { const s = `¡Hay rivales! Empieza en ${Math.max(0, Math.ceil((red.inicia - performance.now()) / 1000))} s`; if (s !== dicho) nota.textContent = dicho = s; } js.forEach((j, i) => { j.modo = red?.ocupados[i] ? 'celebrar' : null; j.mover(dt, piso); }); } };
+      return { update(dt, t) { animar(dt, t); if (red?.inicia && nota) { const s = `¡Hay rivales! Empieza en ${Math.max(0, Math.ceil((red.inicia - performance.now()) / 1000))} s`; if (s !== dicho) nota.textContent = dicho = s; } js.forEach((j, i) => { j.modo = red?.ocupados[i] ? 'celebrar' : null; j.mover(dt, piso); }); } };
     }
   });
 
@@ -146,11 +156,14 @@ export function crearTorneo({ abrir, salir }) {
       const { escena, camara, kit, audio } = ctx, destino = arenas[parada];
       kit.noche(escena, { cerca: 60, lejos: 220 });
       escena.add(crearMapa(kit));
+      const { update: animar } = crearEscenaMapa(kit, escena, arenas, parada);
+      const paradas = new THREE.Group();
       arenas.forEach((a, i) => {
         const p = enMapa(a.lugar, 0.3), c = i < parada ? '#2ee87a' : i === parada ? '#ff5a64' : '#f5f5f2';
-        const marca = kit.caja(0.22, i === parada ? 1.1 : 0.5, 0.22, c, { emisivo: c, intensidad: 0.9 }); marca.position.copy(p); escena.add(marca);
-        const l = kit.letrero(a.pais, { ancho: 2.2, alto: 0.5, color: c }); l.position.set(p.x, 1.6, p.z); l.rotation.x = -0.6; escena.add(l);
+        const marca = kit.caja(0.22, i === parada ? 1.1 : 0.5, 0.22, c, { emisivo: c, intensidad: 0.9 }); marca.position.copy(p); paradas.add(marca);
+        const l = kit.letrero(a.pais, { ancho: 2.2, alto: 0.5, color: c }); const [ox, oz] = LETREROS[a.id] ?? [1.6, 0.9]; l.position.set(p.x + ox, 1.6, p.z + oz); l.rotation.x = -0.6; paradas.add(l);
       });
+      kit.fusionar(paradas); escena.add(paradas);
       const nave = new THREE.Group(); nave.add(kit.trineo()); nave.scale.setScalar(0.5); escena.add(nave);
       const aves = ['#2b5fe3', '#2b5fe3'].map((c, i) => { const v = kit.paraba(c); v.position.set(i ? 0.6 : -0.6, 0.4, 3); nave.add(v); return v; });
       const a = enMapa(parada ? arenas[parada - 1].lugar : [-63, -18], 1), b = enMapa(destino.lugar, 1);
@@ -161,6 +174,7 @@ export function crearTorneo({ abrir, salir }) {
       marcador(raiz);
       let fin = false;
       return { update(dt, t) {
+        animar(dt, t);
         dispositivos.leer();
         const k = Math.min(1, Math.max(0, (t - 1.2) / 3)), s = k * k * (3 - 2 * k);
         punto(s, p); punto(Math.min(1, s + 0.02), q); nave.position.copy(p); if (s < 0.97) { q.y = p.y + (q.y - p.y) * 0.6; nave.lookAt(q); }
@@ -222,8 +236,8 @@ export function crearTorneo({ abrir, salir }) {
       const personas = puestos.map((d, i) => ({ ...PANDAS[i], i, teclas: d.teclas, bot: d.bot, tu: d.tu })).filter((d) => !d.bot && (!red || d.tu));
       cuerpo(reglas, comoJugar(def), personas.length ? personas : null);
       const tecla = [...new Set(personas.map((d) => nombreTecla(d.teclas.a)[0]))].join(' o ') || 'el primer botón';
-      const cs = red ? nodo('div', 'fila', reglas) : null, listos = new Set(), vistos = [];
-      if (red) puestos.forEach((d, i) => { const f = nodo('div', 'puesto dentro', cs); f.style.setProperty('--c', PANDAS[i].color); nodo('strong', '', f, PANDAS[i].nombre); nodo('span', '', f, d.tu ? 'Tú' : d.bot ? 'Bot' : d.nombre); vistos[i] = nodo('em', '', f, ''); });
+      const cs = red ? nodo('div', 'fila', reglas) : null, listos = new Set(), vistos = [], quien = [];
+      if (red) puestos.forEach((d, i) => { const f = nodo('div', 'puesto dentro', cs); f.style.setProperty('--c', PANDAS[i].color); nodo('strong', '', f, PANDAS[i].nombre); quien[i] = nodo('span', '', f, d.tu ? 'Tú' : d.bot ? 'Bot' : d.nombre); vistos[i] = nodo('em', '', f, ''); });
       const pista = nodo('p', 'listo', reglas, `Aprieta ${tecla} para empezar`); let dicho = '';
       let tabla = null, cifras = [];
 
@@ -249,7 +263,10 @@ export function crearTorneo({ abrir, salir }) {
         dispose() { nivel.dispose?.(); if (red) red.vigia = null; },
         update(dt, t) {
           dispositivos.leer();
-          if (red) for (const j of jugadores) if (puestos[j.i]?.bot) j.humano = false; // alguien se fue: lo reemplaza un bot
+          if (red) for (const j of jugadores) { // un bot reemplaza al que se fue, y le devuelve el puesto si vuelve
+            j.humano = !!puestos[j.i] && !puestos[j.i].bot;
+            const s = puestos[j.i]?.tu ? 'Tú' : j.humano ? 'En línea' : 'Bot'; if (fase === 'reglas' && quien[j.i].textContent !== s) quien[j.i].textContent = s;
+          }
           jugadores.forEach((j) => j.cero());
           const jugando = fase === 'juego';
           if (jugando) for (const j of jugadores) { if (j.humano) Object.assign(j.mando, puestos[j.i].estado); else nivel.pensar(j, dt, t); }
@@ -286,33 +303,34 @@ export function crearTorneo({ abrir, salir }) {
     id: 'podio', titulo: 'El nuevo Panda Claus',
     crear(ctx) {
       const { escena, camara, kit, audio } = ctx;
-      kit.noche(escena, { arriba: '#0d1a3f', abajo: '#7a3b6b' });
-      kit.horizonte(escena, { y: -0.02, suelo: '#e4ebf6', textura: 'nieve', tipo: 'pinos', color: '#1f4d4a', nieve: '#e9f1f8', cerca: 26, lejos: 48, cuantos: 60, hueco: (x, z) => z > 6 });
+      const { update: animar } = crearEscenaPodio(kit, escena);
       const total = PANDAS.map((p, i) => ({ i, puntos: chispas[i] })), orden = clasificar(total, 'puntos');
       const X = [0, -3.2, 3.2, 6.4], H = [2.2, 1.5, 1, 0.5], cajas = [kit.colision(0, -1, 0, 44, 1, 30)];
       const js = orden.map(({ j: { i }, lugar }, n) => {
         const h = H[lugar]; escena.add(kit.caja(2.6, h, 2.4, ['#ffc53d', '#cfd8e0', '#c08a55', '#64717f'][lugar], { x: X[n] })); cajas.push(kit.colision(X[n], 0, 0, 2.6, h, 2.4));
         const j = new Luchador(i, { humano: true, escena }); j.poner(X[n], h, 0, 0); if (!lugar) j.panda.ponerTraje(true); j.modo = lugar === 3 ? null : 'celebrar'; return j;
       });
-      [[-9, -4], [10, -4]].forEach(([x, z]) => { const a = kit.arbolNavidad( 6); a.position.set(x, 0, z); escena.add(a); });
       audio.musica('vuelo'); audio.efecto('exito');
       limpiar(); const r = nodo('div', 'tarjeta', raiz);
       nodo('strong', '', r, `${orden.filter((o) => !o.lugar).map((o) => PANDAS[o.j.i].nombre).join(' y ')}: Panda Claus de este año`);
       nodo('span', '', r, `La Navidad del mundo quedó a salvo. Aprieta ${nombreTecla((puestos.find((d) => d.tu) ?? puestos[0])?.teclas?.a ?? 'Espacio')[0]} para volver.`); marcador(raiz);
-      let prox = 0, fin = false; const cs = Object.values(kit.COLORES).filter((c) => !['#161b22', '#22314d'].includes(c));
+      let prox = 0, fin = false;
       return { update(dt, t) {
+        animar(dt, t);
         dispositivos.leer(); js.forEach((j) => j.mover(dt, cajas));
         const a = Math.sin(t * 0.3) * 0.3; camara.position.set(1.4 + Math.sin(a) * 12, 4.2, Math.cos(a) * 12); camara.lookAt(1.4, 2.6, 0);
-        if (t > prox) { prox = t + 0.45; kit.estallido(escena, [-10 + Math.random() * 22, 7 + Math.random() * 4, -6], cs[(Math.random() * cs.length) | 0], 30, 6); audio.efecto('cohete'); }
+        if (t > prox) { prox = t + 2.8; audio.efecto('cohete'); }
         if (!fin && ((t > 3 && algunoAprieta()) || (red && t > 20))) { fin = true; ctx.completar(); }
       } };
     }
   };
 
   // En línea, cada escena espera a que todos la carguen y toma las chispas del anfitrión
-  const ir = (def, op) => { const r = red; abrir(def, r ? { ...op, enLinea: { cortar: r.cortar, sembrar: r.sembrar, correr: r.correr, get cerrada() { return r.cerrada; }, async lista() { await r.lista(chispas); chispas = [...r.chispas]; } } } : op); };
+  const ir = (def, op) => { const r = red, turno = r?.turno; carga = abrir(def, r ? { ...op, enLinea: { cortar: r.cortar, sembrar: r.sembrar, correr: r.correr, get cerrada() { return r.cerrada; }, async lista() { await r.lista(chispas, turno); if (r.chispas) chispas = [...r.chispas]; } } } : op); };
   const acabarViaje = () => { if (!red) { terminarTodo(); salir(); return; } red.terminar(); limpiar(); dispositivos = SIN_CONTROLES; abrir(salaEnLinea(), { etiqueta: 'Otra vuelta', breve: true, seguir() {} }); };
-  const viajar = () => ir(mapa(), { etiqueta: `Parada ${parada + 1}`, breve: true, seguir: () => ir(partida(arenas[parada]), { etiqueta: arenas[parada].pais, seguir: () => { parada++; parada < arenas.length ? viajar() : ir(podio, { etiqueta: 'Fin del viaje', seguir: acabarViaje }); } }) });
+  const premiar = () => ir(podio, { etiqueta: 'Fin del viaje', seguir: acabarViaje });
+  const jugar = () => ir(partida(arenas[parada]), { etiqueta: arenas[parada].pais, seguir: () => { parada++; parada < arenas.length ? viajar() : premiar(); } });
+  const viajar = () => ir(mapa(), { etiqueta: `Parada ${parada + 1}`, breve: true, seguir: jugar });
 
   async function cargarArenas(ids) { arenas = []; for (const id of ids) { const m = modulos[`./arenas/${id}.js`]; if (m) arenas.push((await m()).default); } }
   return {

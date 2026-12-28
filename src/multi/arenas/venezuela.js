@@ -1,4 +1,5 @@
 import { casaColonial, decorarVenezuela } from '../decorado.js';
+import { vidaVenezuela } from '../vida.js';
 // La patinata: vuelta navideña alrededor de una plaza caraqueña.
 const RX = 15, RZ = 9, CONTROLES = 8;
 
@@ -63,6 +64,7 @@ export default {
       if (i % 2 === 0) poner(kit.caja(1.8, 0.32, 0.65, '#d7c5a5'), x + 1.8, 0, z + 0.7);
     }
     decorarVenezuela(kit, fijo);
+    const vida = vidaVenezuela(kit, escena);
     kit.fusionar(fijo); escena.add(fijo);
     // Hallacas que reaparecen: el modelo se mantiene reutilizable.
     const hallacas = Array.from({ length: 4 }, (_, i) => {
@@ -96,6 +98,7 @@ export default {
         if (Math.random() < dt * 0.055) { m.x += (Math.random() - 0.5) * 0.5; m.y += (Math.random() - 0.5) * 0.4; }
       },
       update(dt, t, jugando) {
+        vida(t);
         for (const j of jugadores) {
           const e = estado[j.i], m = j.mando;
           e.impulso = Math.max(0, e.impulso - dt); e.patin = Math.max(0, e.patin - dt); e.charco = Math.max(0, e.charco - dt);

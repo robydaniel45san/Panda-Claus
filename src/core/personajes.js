@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // El panda sale del artefacto "Oficina del panda dev": mismas medidas y colores,
 // pero de pie y con articulaciones. 1 unidad de aquí = 1 mm del modelo.
@@ -26,6 +27,52 @@ function prisma(pts, z0, z1, c) {
 const grupo = (x, y, z, ...h) => { const g = new THREE.Group(); g.position.set(x, y, z); if (h.length) g.add(...h); return g; };
 const espejo = (pts) => pts.concat(pts.map(([x, y]) => [-x, y]).reverse());
 
+// Una malla por articulación; el color por vértice conserva los bloques y permite
+// compartir un solo material sin cambiar los colores de otras instancias.
+const materialPiezas = new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 0.8 });
+materialPiezas.userData.compartido = true;
+// kit.fusionar deja intactas las mallas con materiales por grupo; conservamos así
+// los colores por vértice cuando un nivel vuelve a soldar un personaje.
+const materialesPiezas = [materialPiezas];
+materialesPiezas.emissive = new THREE.Color(0);
+materialesPiezas.roughness = 0.4;
+const cachePiezas = new Map();
+function compactar(grupo, ropa = []) {
+  const ropaSet = new Set(ropa), lotes = [[], []];
+  for (const m of grupo.children.filter((o) => o.isMesh)) {
+    m.updateMatrix();
+    const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+    g.applyMatrix4(m.matrix);
+    const color = m.material.color, colores = new Float32Array(g.attributes.position.count * 3);
+    for (let i = 0; i < colores.length; i += 3) { colores[i] = color.r; colores[i + 1] = color.g; colores[i + 2] = color.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(colores, 3));
+    lotes[ropaSet.has(m) ? 1 : 0].push(g);
+  }
+  const resultado = [];
+  for (let i = 0; i < lotes.length; i++) {
+    if (!lotes[i].length) continue;
+    const firma = lotes[i].map((g) => `${g.attributes.position.array.join(',')}#${g.attributes.color.array.join(',')}`).join('|');
+    let geo = cachePiezas.get(firma);
+    if (!geo) {
+      geo = mergeGeometries(lotes[i], false);
+      geo.addGroup(0, geo.attributes.position.count, 0);
+      cachePiezas.set(firma, geo);
+    }
+    lotes[i].forEach((g) => g.dispose());
+    // La ropa cambia por personaje; nunca mutar una geometría compartida.
+    if (i === 1) geo = geo.clone();
+    const m = new THREE.Mesh(geo, materialesPiezas);
+    m.castShadow = m.receiveShadow = true;
+    if (i === 1) m.userData.ropa = true;
+    grupo.add(m); resultado.push(m);
+  }
+  for (const m of grupo.children.filter((o) => o.isMesh && o !== resultado[0] && o !== resultado[1])) {
+    if (m.geometry) m.geometry.dispose();
+    m.removeFromParent();
+  }
+  return resultado;
+}
+
 const CRANEO = espejo([[3, 0], [3, 1], [5, 1], [5, 2], [6, 2], [6, 7], [5, 7], [5, 8], [3, 8], [3, 9]]);
 const HOCICO = espejo([[3, 1], [3, 2], [5, 2], [5, 7], [3, 7], [3, 8]]);
 const OREJA = [[3, 8], [6, 8], [6, 9], [5, 9], [5, 10], [3, 10]];
@@ -49,7 +96,8 @@ export function crearPanda({ sudadera = '#2ee87a', orejas = '#2ee87a', escala = 
   const tela = [caja(30, 23, 24, sudadera, 0, 25.5, 0), caja(32, 3, 25, sudadera, 0, 13.5, 0), caja(34, 3, 28, sudadera, 0, 38.5, 0)];
   const capucha = caja(30, 6, 8, sudadera, 0, 37, -15);
   const cordones = [caja(2, 11, 1, BLANCO, -5, 31, 12.5), caja(2, 11, 1, BLANCO, 5, 31, 12.5)];
-  const torso = grupo(0, 0, 0, ...tela, capucha, ...cordones, cabeza);
+  const detalle = grupo(0, 0, 0, capucha, ...cordones);
+  const torso = grupo(0, 0, 0, ...tela, detalle, cabeza);
   if (delantal) torso.add(caja(24, 20, 1, delantal, 0, 23, 12.9), caja(10, 6, 1, BLANCO, 0, 20, 13.6));
 
   const brazo = (s) => {
@@ -68,6 +116,13 @@ export function crearPanda({ sudadera = '#2ee87a', orejas = '#2ee87a', escala = 
   const punta = grupo(0, 15, 0, caja(16, 9, 14, ROJO, 4, 4, 0), caja(9, 8, 9, ROJO, 13, 6, 0), caja(8, 8, 8, BLANCO, 20, 2, 0));
   const gorro = grupo(0, 36, 0, caja(42, 6, 36, BLANCO, 0, 1, 0), caja(36, 8, 30, ROJO, 0, 8, 0), caja(27, 7, 23, ROJO, 1, 14, 0), punta);
   traje.visible = gorro.visible = false;
+  const ropaMallas = [
+    ...compactar(torso, tela.filter((m) => m.parent === torso)),
+    ...compactar(bI, [bI.children.find((m) => m.isMesh)]),
+    ...compactar(bD, [bD.children.find((m) => m.isMesh)])
+  ].filter((m) => m.userData.ropa);
+  compactar(cabeza); compactar(detalle);
+  compactar(pI); compactar(pD); compactar(traje); compactar(gorro); compactar(punta);
   torso.add(traje); cabeza.add(gorro);
 
   let fase = Math.random() * 6, giro = 0, conTraje = false;
@@ -79,8 +134,12 @@ export function crearPanda({ sudadera = '#2ee87a', orejas = '#2ee87a', escala = 
     ponerTraje(si = true) {
       conTraje = si;
       traje.visible = gorro.visible = si;
-      capucha.visible = !si; cordones.forEach((c) => { c.visible = !si; });
-      tela.forEach((m) => { m.material = mat(si ? ROJO : sudadera); });
+      detalle.visible = !si;
+      ropaMallas.forEach((m) => {
+        const c = new THREE.Color(si ? ROJO : sudadera), a = m.geometry.attributes.color;
+        for (let i = 0; i < a.count; i++) a.setXYZ(i, c.r, c.g, c.b);
+        a.needsUpdate = true;
+      });
     },
     mirar(rad) { giro = rad; },
     animar(modo = 'quieto', dt = 0.016, velocidad = 5) {
@@ -117,6 +176,7 @@ export function crearSanta() {
   const bI = brazo(-1), bD = brazo(1), pI = pierna(-1), pD = pierna(1);
   const torso = grupo(0, 0, 0, caja(44, 40, 34, ROJO, 0, 37, 0), caja(48, 8, 38, BLANCO, 0, 18, 0), caja(46, 6, 36, NEGRO, 0, 32, 0), caja(12, 9, 3, '#ffc53d', 0, 32, 18.5), caja(8, 24, 2, BLANCO, 0, 46, 17.5), bI, bD, cabeza);
   cuerpo.add(torso, pI, pD);
+  compactar(cabeza); compactar(torso); compactar(bI); compactar(bD); compactar(pI); compactar(pD);
   let fase = 0;
   return {
     grupo: raiz,

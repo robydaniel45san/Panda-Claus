@@ -1,26 +1,26 @@
 // Capítulo 3: la vuelta al mundo en trineo.
-// El mundo son franjas de 40 m ("manzanas") que se reciclan. Cada zona tiene 13:
-// 11 de ciudad (la séptima es el monumento, que se cruza volando) y 2 de mar.
+// El mundo son franjas de 40 m ("manzanas") que se reciclan. Cada zona tiene 8:
+// 7 de ciudad (la cuarta es el monumento, que se cruza volando) y 1 de mar. El vuelo dura poco más de un minuto.
 import { crearCatedral } from '../modelos/crucenos.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { modelo } from '../modelos/modelos.js';
 
-const LARGO = 40, POR_ZONA = 13, VISTAS = 7, VEL = 21, META = 20;
-const FINAL_Z = POR_ZONA * 4 * LARGO + 380;
+const LARGO = 40, POR_ZONA = 8, CIUDAD = 7, MONUMENTO = 3, VISTAS = 7, VEL = 21, META = 20, SELLO = 4;
+const FINAL_Z = POR_ZONA * 4 * LARGO + 260;
 const ZONAS = [
-  { tema: 0, saludo: 'Santa Cruz · ¡Feliz Navidad!', mar: 'Cruzando el Atlántico…', cielo: ['#141d4d', '#c2577a', '#6b4470'] },
-  { tema: 1, saludo: 'París · Joyeux Noël', mar: 'Cruzando medio mundo…', cielo: ['#0c1c4a', '#5f8fd0', '#3b5c96'] },
-  { tema: 2, saludo: 'Tokio · Merī Kurisumasu', mar: 'Cruzando el Pacífico…', cielo: ['#150a3a', '#c23f9e', '#5b2a78'] },
-  { tema: 3, saludo: 'Nueva York · Merry Christmas', mar: 'Cruzando el Caribe…', cielo: ['#071530', '#4f8fb0', '#2f5a78'] },
-  { tema: 0, saludo: 'Santa Cruz otra vez. Huele a picana.', mar: '', cielo: ['#141d4d', '#d9693f', '#7a4660'] }
+  { tema: 0, nombre: 'Santa Cruz', saludo: 'Santa Cruz · ¡Feliz Navidad!', mar: 'Cruzando el Atlántico…', cielo: ['#141d4d', '#c2577a', '#6b4470'] },
+  { tema: 1, nombre: 'París', saludo: 'París · Joyeux Noël', mar: 'Cruzando medio mundo…', cielo: ['#0c1c4a', '#5f8fd0', '#3b5c96'] },
+  { tema: 2, nombre: 'Tokio', saludo: 'Tokio · Merī Kurisumasu', mar: 'Cruzando el Pacífico…', cielo: ['#150a3a', '#c23f9e', '#5b2a78'] },
+  { tema: 3, nombre: 'Nueva York', saludo: 'Nueva York · Merry Christmas', mar: 'Cruzando el Caribe…', cielo: ['#071530', '#4f8fb0', '#2f5a78'] },
+  { tema: 0, nombre: 'casa', saludo: 'Santa Cruz otra vez. Huele a picana.', mar: '', cielo: ['#141d4d', '#d9693f', '#7a4660'] }
 ];
 
 export default {
   id: 'vuelo',
   titulo: 'Panda Claus',
-  ayuda: { titulo: 'Panda Claus', meta: 'Vuela por el mundo y entrega 20 regalos sin quedarte sin magia.',
+  ayuda: { titulo: 'Panda Claus', meta: `Vuela por el mundo y entrega ${META} regalos sin quedarte sin magia.`,
     teclas: [['Dirigir el trineo', 'W A S D'], ['Lanzar un regalo', 'Espacio'], ['Pirueta para esquivar', 'E']],
-    puntos: ['Apunta a las chimeneas con aro. Lanza cuando la mira se ponga verde.', 'Acertar seguido da racha y más magia.', 'Las estrellas también dan magia. Nubes, globos y cohetillos te la quitan: si se acaba, pierdes.'] },
+    puntos: ['Apunta a las chimeneas con aro. Lanza cuando la mira se ponga verde.', `Cada ciudad da su sello con ${SELLO} regalos: más magia y un turbo.`, 'Acertar seguido da racha y más magia.', 'Las estrellas también dan magia. Nubes, globos y cohetillos te la quitan: si se acaba, pierdes.'] },
   hora: '22:30',
   crear(ctx) {
     const { THREE: T, escena, camara, kit, hud, input, audio, estado } = ctx;
@@ -229,8 +229,8 @@ export default {
     const zonaDe = (franja) => Math.min(4, Math.max(0, Math.floor(franja / POR_ZONA)));
     function claveDe(f) {
       const z = zonaDe(f), r = f - z * POR_ZONA;
-      if (z < 4 && r >= 11) return `mar${r - 11}`;
-      return r === 6 ? `h${ZONAS[z].tema}` : `${ZONAS[z].tema}-${((r % 3) + 3) % 3}`;
+      if (z < 4 && r >= CIUDAD) return `mar${z % 2}`;
+      return r === MONUMENTO ? `h${ZONAS[z].tema}` : `${ZONAS[z].tema}-${((r % 3) + 3) % 3}`;
     }
     const puestas = new Map();
     function acomodar(z) {
@@ -290,6 +290,9 @@ export default {
     const azul = kit.azar(77), objetivoCam = new T.Vector3(), mirarA = new T.Vector3(), cA = new T.Color();
     let z = 0, px = 0, py = 17, vx = 0, vy = 0, roll = 0, pitch = 0, magia = 1, invul = 0, racha = 0, espera = 0, pirueta = 0, zona = -1, enMar = false;
     let proxEstrella = 70, proxPeligro = 150, fase = 'vuelo', caida = 0, fijada = null, tVuelo = 0;
+    // Cada ciudad tiene su sello. El turbo que da, y el cruce del mar, acortan el viaje
+    const porCiudad = ZONAS.map(() => 0); let sellos = 0, turbo = 0, ritmo = 1;
+    const cuentaSellos = () => hud.contador('sellos', `Sello de ${ZONAS[zona].nombre}: ${porCiudad[zona] < SELLO ? `${porCiudad[zona]} / ${SELLO}` : 'listo'} (${sellos} de ${ZONAS.length})`);
     hud.objetivo(`Entrega ${META} regalos en las chimeneas con aro.`);
     hud.contador('regalos', `Regalos: ${estado.regalos} / ${META}`); hud.barra('magia', 'Magia', 1);
     camara.position.set(0, 26, -20);
@@ -313,8 +316,14 @@ export default {
       if (!q.meta) { racha = 0; hud.quitar('racha'); return; }
       q.meta.m.visible = false; estado.regalos++; racha++; magia = Math.min(1, magia + 0.05);
       hud.contador('regalos', `Regalos: ${estado.regalos} / ${META}`); audio.efecto('regalo'); kit.estallido(escena, q.meta.mundo, LUCES[racha % 4], 22, 7);
+      const c = zonaDe(Math.floor(q.meta.mundo.z / LARGO));
+      if (++porCiudad[c] === SELLO) {
+        sellos++; turbo = 3.5; magia = Math.min(1, magia + 0.12); audio.efecto('exito'); kit.estallido(escena, nave.position, '#ffc53d', 40, 9);
+        hud.aviso(sellos === ZONAS.length ? '¡Los cinco sellos! Pasaporte completo' : `¡Sello de ${ZONAS[c].nombre}! Turbo`, 2);
+      }
+      cuentaSellos();
       if (racha > 1) hud.contador('racha', `Racha: ${racha}`);
-      if (racha % 5 === 0) { magia = Math.min(1, magia + 0.1); hud.aviso(['¡Racha! Hasta las parabas aplauden', '¡Imparable! Ni Santa hace esto'][racha > 5 ? 1 : 0], 1.8); }
+      if (racha % 5 === 0 && porCiudad[c] !== SELLO) { magia = Math.min(1, magia + 0.1); hud.aviso(['¡Racha! Hasta las parabas aplauden', '¡Imparable! Ni Santa hace esto'][racha > 5 ? 1 : 0], 1.8); }
       if (estado.regalos === META) { audio.efecto('exito'); hud.objetivo('¡Meta cumplida! Sigue repartiendo hasta llegar a casa.'); }
     }
     function golpe(p) {
@@ -326,7 +335,7 @@ export default {
       fase = 'dialogo'; mira.visible = false; hud.objetivo('');
       const bien = estado.regalos >= META;
       await hud.dialogo([
-        { quien: 'Panda', texto: bien ? `${estado.regalos} regalos. Y ningún error en producción.` : `${estado.regalos} regalos. El resto va en el próximo parche.` },
+        { quien: 'Panda', texto: bien ? `${estado.regalos} regalos${sellos === ZONAS.length ? ', cinco sellos' : ''}. Y ningún error en producción.` : `${estado.regalos} regalos. El resto va en el próximo parche.` },
         { quien: 'Paraba', texto: '¡AAAK! ¡Se apagó la lucecita del trineo!' },
         { quien: 'Panda', texto: '¿La lucecita que decía "magia"?' },
         { quien: 'Paraba', texto: '¡Esa misma! ¡Agárrate, colega!' },
@@ -342,7 +351,9 @@ export default {
       px = T.MathUtils.clamp(px + vx * dt, -19, 19); py = T.MathUtils.clamp(py + vy * dt, 12, 23);
       if (manda && input.pulsado('accion') && pirueta <= 0) { pirueta = 0.7; invul = Math.max(invul, 0.7); audio.efecto('paraba'); }
       pirueta = Math.max(0, pirueta - dt);
-      z += VEL * dt;
+      turbo = Math.max(0, turbo - dt);
+      const quiere = fase !== 'vuelo' ? 1 : turbo > 0 ? 1.5 : enMar ? 1.7 : 1; ritmo += (quiere - ritmo) * Math.min(1, dt * 3);
+      z += VEL * ritmo * dt; const fov = 64 + (ritmo - 1) * 16; if (Math.abs(camara.fov - fov) > 0.05) { camara.fov = fov; camara.updateProjectionMatrix(); }
       if (fase === 'caida') { caida += dt; py = Math.max(1.5, 17 - caida * caida * 2.6 + Math.sin(caida * 9) * 0.5); magia = 0; }
       roll += (T.MathUtils.clamp(vx * 0.03, -0.5, 0.5) - roll) * Math.min(1, dt * 7);
       pitch += ((fase === 'caida' ? 0.45 : -vy * 0.025) - pitch) * Math.min(1, dt * 5);
@@ -357,8 +368,8 @@ export default {
 
     function ambiente(dt) {
       const nueva = zonaDe(Math.floor(z / LARGO)), r = z / LARGO - nueva * POR_ZONA;
-      if (nueva !== zona) { zona = nueva; enMar = false; hud.aviso(ZONAS[zona].saludo, 3); if (zona) audio.efecto('campana'); }
-      if (!enMar && zona < 4 && r > 10.6) { enMar = true; hud.aviso(ZONAS[zona].mar, 2.4); }
+      if (nueva !== zona) { zona = nueva; enMar = false; cuentaSellos(); hud.aviso(ZONAS[zona].saludo, 3); if (zona) audio.efecto('campana'); }
+      if (!enMar && zona < 4 && r > CIUDAD - 1) { enMar = true; hud.aviso(ZONAS[zona].mar, 2.4); }
       const c = ZONAS[zona].cielo, k = Math.min(1, dt * 0.9);
       cielo.a.value.lerp(cA.set(c[0]), k); cielo.b.value.lerp(cA.set(c[1]), k); escena.fog.color.lerp(cA.set(c[2]), k);
       const nieva = zona === 1 || zona === 3 ? 0.9 : 0; nieve.material.opacity += (nieva - nieve.material.opacity) * k; nieve.visible = nieve.material.opacity > 0.03;
@@ -415,7 +426,7 @@ export default {
           if (caida > 2.5) { fase = 'fin'; audio.efecto('choque'); kit.estallido(escena, nave.position, '#ffb347', 60, 14); ctx.completar(); }
         }
       },
-      dispose() { hud.quitar('magia'); hud.quitar('racha'); hud.quitar('regalos'); }
+      dispose() { hud.quitar('magia'); hud.quitar('racha'); hud.quitar('regalos'); hud.quitar('sellos'); }
     };
   }
 };

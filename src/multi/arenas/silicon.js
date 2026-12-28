@@ -1,5 +1,6 @@
 import { decorarSilicon } from '../decorado.js';
 // Deploy de viernes: una entrega navideña en un garaje de startups.
+import { vidaSilicon } from '../vida.js';
 export default {
   id: 'silicon', pais: 'Silicon Valley', titulo: 'Deploy de viernes', lugar: [-122, 37],
   regla: 'Junta cubos de código y llévalos o lánzalos a PRODUCCIÓN. ¡Ojo con los bugs!',
@@ -65,6 +66,7 @@ export default {
       if (i % 2) poner(kit.palmera(h + 2), x + (i % 3 - 1) * 2, 0, -15);
     }
     decorarSilicon(kit, fijo);
+    const vida = vidaSilicon(kit, escena);
     kit.fusionar(fijo); escena.add(fijo);
 
     // Plataforma activa: su posición puede cambiar durante el conflicto de merge.
@@ -144,6 +146,7 @@ export default {
       if (rival && e.gatillo < 0 && alea() < 0.25) m.b = true;
     }
     function update(dt, t, jugando) {
+      vida(t);
       spawn -= dt;
       if (spawn <= 0) { if (cubos.filter((c) => c.vivo && !c.lanzado).length < 12) nuevoCubo(); spawn = 0.55 + alea() * 0.45; }
       evento -= dt;
