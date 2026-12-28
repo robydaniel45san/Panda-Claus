@@ -26,3 +26,8 @@ El servidor entrega una clave aleatoria solo al dueño del puesto y el navegador
 Quien vuelve a mitad de una escena espera con la pantalla congelada: no apura ni frena a los demás, no hereda la jefatura y entra cuando todos pasan a la siguiente. Crea esa escena con la misma semilla que los demás, y todos cambian el bot por el humano en el mismo paso. Si no queda nadie más jugando, pasa a la siguiente enseguida.
 
 Si se van todos, la sala no se ofrece en partida rápida y se limpia al vencer la última reserva.
+
+
+## Ruta y nivel de la partida
+
+La sala guarda la selección del anfitrión y la incluye en `sala`. Al empezar, el servidor valida modo, país y nivel contra listas cerradas; calcula la ruta corta de tres paradas (dos países distintos al azar y Bolivia al final), o usa la ruta completa o el país elegido. El evento `empieza` lleva ruta y nivel. Los navegadores deben cargar esa ruta antes de resolver el turno de reincorporación. Para una partida de país hay una sola escena y no se crea mapa ni podio; para viajes se cuentan dos escenas por parada y un podio final.

@@ -56,3 +56,12 @@ Métodos: `mover(dt, ctx.colisiones)` hace todo (mando, gravedad, choques, anima
 - Los bots compiten bien pero se equivocan: agrégales demora y azar. Que ganen a veces.
 - Nadie queda eliminado mirando más de 5 segundos.
 - El lugar se reconoce de un vistazo por su paisaje, su luz y sus adornos. Trata cada cultura con cariño y sin caricaturas.
+
+
+## Sala, nivel y guía
+
+La sala elige una ruta (país, viaje corto o completo) y un nivel: `0` tranquilos, `1` normales, `2` expertos. El nivel elegido se conserva en el navegador y llega a cada arena como `ctx.nivel`. Los minijuegos no deben elegir ni cambiar ese valor.
+
+`ctx.guia(texto, i)` muestra una línea corta y fija junto al marcador (grande si juega una sola persona en la pantalla, dentro de su ficha si hay varias). Si se omite `i`, se aplica a todas las personas. En sala compartida la línea se asocia a la ficha del puesto `i`; en línea se muestra únicamente la guía del puesto propio. Repetir el mismo texto no produce cambios; pasar `''` quita la guía. El dato es visual y no altera el juego. `ctx.verMarca(i)` dice si ese puesto lo maneja alguien de esta pantalla.
+
+`tools/probar-sala.mjs` recorre la sala en un navegador: teclado, mando, teléfono y, con `URL_SALAS`, dos jugadores en línea.

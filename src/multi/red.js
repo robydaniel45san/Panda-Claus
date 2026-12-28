@@ -17,17 +17,20 @@ export function conectar(codigo, modo, { alCambiar, alEmpezar, alReincorporar, a
   const puestos = [0, 1, 2, 3].map((i) => ({ i, bot: true, tu: false, nombre: 'En línea', teclas: locales.lista[0].teclas, estado: vacio() }));
   let cola = [], abierta = false, n = 0, corriendo = false, buscando = null, acum = 0, tic = 0, semilla = 0, ultimo = '', toque = 0, proximo = 0, pasoActual = null, muestras = new Map(), ajustes = [], cerrada = false;
   let caida = null;
+  // Lo que se juega lo dice siempre el servidor: ruta, rivales, modo y país
+  const tomarPlan = (m) => { for (const k of ['ruta', 'nivel', 'modo', 'pais']) if (m[k] != null) red[k] = m[k]; };
   function vacio() { return { x: 0, y: 0, a: false, b: false, aSost: false, bSost: false }; }
   const mandar = (o) => { if (ws?.readyState === 1) ws.send(JSON.stringify(o)); };
 
   const red = {
-    codigo, yo: 0, jefe: 0, ocupados: [false, false, false, false], jugadores: 0, publica: false, inicia: 0, chispas: null, puestos, desfases: 0, vigia: null, turno: 0,
+    codigo, yo: 0, jefe: 0, ocupados: [false, false, false, false], jugadores: 0, publica: false, inicia: 0, chispas: null, puestos, desfases: 0, vigia: null, turno: 0, ruta: [], nivel: 0, modo: 'corto', pais: 'mexico',
     // Se cortó la conexión a mitad de partida: mira la escena congelada hasta entrar en la siguiente
     get fuera() { return fuera; },
     get enPartida() { return n > 0 || buscando !== null || fuera; }, get corriendo() { return corriendo; }, get cerrada() { return cerrada; }, get atraso() { return cola.length; }, get n() { return n; },
     // Lo que el torneo ve como controles: el estado lo pone la red en cada paso
     dispositivos: { lista: puestos, leer() {}, cerrar() {} },
     empezar() { mandar({ t: 'empezar' }); },
+    elegir(modo, nivel, pais) { if (red.yo === red.jefe) mandar({ t: 'elegir', modo, nivel, pais }); },
     terminar() { mandar({ t: 'fin', n }); n = 0; corriendo = false; cola = []; buscando = null; partida = fuera = entrada = false; },
     cortar() { corriendo = false; },
     // Avisa que la escena cargó y espera a los demás
@@ -119,8 +122,8 @@ export function conectar(codigo, modo, { alCambiar, alEmpezar, alReincorporar, a
     if (id !== socketId) return; silencio = 0;
     const m = JSON.parse(e.data);
     if (Array.isArray(m)) { if (n && !fuera) cola.push(m); return; }
-    if (m.t === 'sala') { abierta = true; falloActivo = false; reintento = 0; inicioReintento = 0; if (m.clave) { clave = m.clave; sessionStorage.setItem(`sala:${codigo}`, clave); } red.yo = m.yo; red.jefe = m.jefe; red.ocupados = m.puestos; red.publica = !!m.publica; red.inicia = m.faltan == null ? 0 : performance.now() + m.faltan; if (m.reingreso) quedarFuera(); else if (m.fase === 'sala' && fuera) { fuera = partida = false; n = 0; alReincorporar?.({ n: 0 }); } puestos.forEach((p, i) => { p.tu = i === m.yo; p.nombre = p.tu ? 'Tú' : 'En línea'; }); alCambiar(red); }
-    else if (m.t === 'empieza') { red.jugadores = m.jugadores; puestos.forEach((p, i) => { p.bot = i >= m.jugadores; }); n = 0; cola = []; partida = true; alEmpezar(red); }
+    if (m.t === 'sala') { abierta = true; falloActivo = false; reintento = 0; inicioReintento = 0; if (m.clave) { clave = m.clave; sessionStorage.setItem(`sala:${codigo}`, clave); } red.yo = m.yo; red.jefe = m.jefe; red.ocupados = m.puestos; red.publica = !!m.publica; red.inicia = m.faltan == null ? 0 : performance.now() + m.faltan; tomarPlan(m); if (m.reingreso) quedarFuera(); else if (m.fase === 'sala' && fuera) { fuera = partida = false; n = 0; alReincorporar?.({ n: 0 }); } puestos.forEach((p, i) => { p.tu = i === m.yo; p.nombre = p.tu ? 'Tú' : 'En línea'; }); alCambiar(red); }
+    else if (m.t === 'empieza') { tomarPlan(m); red.jugadores = m.jugadores; puestos.forEach((p, i) => { p.bot = i >= m.jugadores; }); n = 0; cola = []; partida = true; alEmpezar(red); }
     else if (m.t === 'va') { if (fuera) entrar(m); else { cola.push(m); buscar(); } }
     else if (m.t === 'ajuste') { if (ajustes.length < 20 && Array.isArray(m.f) && m.f.length === 4 && m.f.every((f) => Array.isArray(f) && f.length === 4 && f.every(Number.isFinite))) ajustes.push(m); }
     else if (m.t === 'no') { const motivo = m.motivo, c = cerrada; sessionStorage.removeItem(`sala:${codigo}`); red.cerrar(); if (!c) alCaer(motivo === 'No se pudo reconectar.' ? 'La reserva venció. Vuelve a entrar a la sala.' : motivo); }
