@@ -36,9 +36,9 @@ export function crearDispositivos() {
 }
 
 export class Luchador {
-  constructor(i, { humano, escena }) {
-    Object.assign(this, PANDAS[i], { i, humano });
-    this.panda = crearPanda({ sudadera: this.color, orejas: this.color });
+  constructor(i, { humano, escena, prenda = null }) {
+    Object.assign(this, PANDAS[i], { i, humano, prenda });
+    this.panda = crearPanda({ sudadera: prenda === 'dorado' ? '#ffc53d' : this.color, orejas: this.color, prenda });
     this.grupo = this.panda.grupo; this.pos = this.grupo.position;
     this.grupo.rotation.order = 'YXZ'; escena.add(this.grupo);
     // Aro de color bajo los pies: ayuda a encontrarse en pantalla

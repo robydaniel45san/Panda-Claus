@@ -1,5 +1,7 @@
 // Lo que el juego recuerda entre visitas: opciones, avance de la historia y mejores marcas.
 // Todo vive en este navegador. Si no se puede guardar (modo privado), se juega igual.
+import { PRENDAS, RECUERDOS } from './premios.js';
+
 const CLAVE = 'panda-claus-1';
 const DE_FABRICA = { musica: 0.7, efectos: 0.8, voz: 0.9, solas: true, camara: 1, invertir: false, raton: 'libre', graficos: 'auto', dificultad: 'normal', texto: 'normal', temblor: true };
 
@@ -19,18 +21,28 @@ export const opciones = { ...DE_FABRICA };
 for (const k of Object.keys(DE_FABRICA)) if (typeof objeto(dato.opciones)[k] === typeof DE_FABRICA[k]) opciones[k] = dato.opciones[k];
 if (!DIFICULTADES[opciones.dificultad]) opciones.dificultad = 'normal';
 
+const enLista = (valor, lista) => lista.map((x) => x.id).filter((id) => Array.isArray(valor) && valor.includes(id));
+// Quien ya había terminado capítulos antes de que hubiera prendas las recibe al abrir
+const prendas = PRENDAS.filter((p) => enLista(dato.prendas, PRENDAS).includes(p.id) || (p.capitulo && Object.hasOwn(objeto(dato.marcas), p.capitulo))).map((p) => p.id);
+
 export const avance = {
   abiertos: Math.max(1, Math.min(5, Math.floor(+dato.abiertos) || 1)), // capítulos que ya se pueden elegir
   marcas: objeto(dato.marcas), // por id de capítulo: { metas: [bool], tiempo, regalos }
   partida: dato.partida && Number.isInteger(dato.partida.i) && dato.partida.i >= 0 && dato.partida.i < 5 ? dato.partida : null, // { i, estado, punto }
   terminado: dato.terminado === true,
-  relevoVisto: dato.relevoVisto === true
+  relevoVisto: dato.relevoVisto === true,
+  prendas, prenda: prendas.includes(dato.prenda) ? dato.prenda : null, // las ganadas y la puesta
+  recuerdos: enLista(dato.recuerdos, RECUERDOS), // por país ganado
+  gorroClaus: dato.gorroClaus === true
 };
 
 export function guardar() {
   try { localStorage.setItem(CLAVE, JSON.stringify({ opciones, ...avance })); } catch { /* sin espacio o sin permiso */ }
 }
-export function borrarAvance() { Object.assign(avance, { abiertos: 1, marcas: {}, partida: null, terminado: false, relevoVisto: false }); guardar(); }
+export function borrarAvance() { Object.assign(avance, { abiertos: 1, marcas: {}, partida: null, terminado: false, relevoVisto: false, prendas: [], recuerdos: [], prenda: null, gorroClaus: false }); guardar(); }
+
+// Suma un premio a su lista ('prendas' o 'recuerdos'). Lo devuelve solo si es nuevo
+export function premiarCon(lista, premio) { if (!premio || avance[lista].includes(premio.id)) return null; avance[lista].push(premio.id); return premio; }
 
 // Anota un capítulo terminado. Las metas se van sumando entre intentos. Devuelve cuáles son nuevas.
 export function anotar(id, { metas = [], tiempo = 0, regalos } = {}) {

@@ -16,7 +16,8 @@ import { crearAyuda, PORTADA } from './core/ayuda.js';
 import { crearTactil } from './core/tactil.js';
 import { crearCalidad } from './core/calidad.js';
 import { crearMenus, listaMetas, estrellasTotales, CAPITULOS } from './core/menus.js';
-import { avance, opciones, guardar, anotar, DIFICULTADES } from './core/avance.js';
+import { avance, opciones, guardar, anotar, premiarCon, DIFICULTADES } from './core/avance.js';
+import { PRENDAS } from './core/premios.js';
 import crearRelevo from './core/relevo.js';
 
 // Los niveles se cargan por número de archivo: 1-oficina.js, 2-azotea.js...
@@ -110,16 +111,17 @@ function recordar(i) {
 // r: { metas: [bool, bool, bool], datos: [[nombre, valor]], regalos }
 function terminar(i, def, r = {}) {
   const tiempo = t + tPrevio, logradas = r.metas ?? [];
-  let nuevas = [];
+  let nuevas = [], premio = null;
   if (!sinLibro) {
     nuevas = anotar(def.id, { metas: logradas, tiempo, regalos: r.regalos });
+    premio = premiarCon('prendas', PRENDAS.find((p) => p.capitulo === def.id));
     if (i === NIVELES.length - 1) { avance.terminado = true; avance.partida = null; guardar(); } else { avance.partida = { i: i + 1, estado, punto: null }; avance.abiertos = Math.max(avance.abiertos, i + 2); guardar(); }
   }
   if (!def.metas) { cargar(i + 1); return; }
   input.bloqueado = true; hud.guia(null); hud.interaccion(null);
   const final = i === NIVELES.length - 1;
   const relevo = () => iniciarRelevo();
-  menus.resultado({ n: i, titulo: def.titulo, metas: def.metas, logradas, nuevas, tiempo, datos: r.datos, seguir: () => final && !avance.relevoVisto ? relevo() : cargar(i + 1), repetir: () => cargar(i, 'cero'), ...(final ? { relevo } : {}) });
+  menus.resultado({ n: i, titulo: def.titulo, metas: def.metas, logradas, nuevas, tiempo, datos: [...(r.datos ?? []), ...(premio ? [['Prenda nueva', premio.nombre]] : [])], seguir: () => final && !avance.relevoVisto ? relevo() : cargar(i + 1), repetir: () => cargar(i, 'cero'), ...(final ? { relevo } : {}) });
 }
 
 async function iniciarRelevo() {
@@ -203,7 +205,7 @@ async function portada() {
   if (indice !== -1) return;
   escena = new THREE.Scene(); kit = crearKit(); t = 0;
   kit.noche(escena, { luna: false, niebla: '#141a33' });
-  const of = armarOficina(kit), p = crearPanda();
+  const of = armarOficina(kit, { recuerdos: avance.recuerdos, gorroClaus: avance.gorroClaus }), p = crearPanda({ prenda: avance.prenda });
   p.grupo.position.copy(of.asiento); escena.add(of.grupo, p.grupo);
   const luz = new THREE.PointLight('#2ee87a', 2.2, 4); luz.position.set(-0.8, 2.6, -1.1); escena.add(luz);
   const calida = new THREE.PointLight('#ffc58a', 26, 10); calida.position.set(1.8, 3.4, 2.2); escena.add(calida);

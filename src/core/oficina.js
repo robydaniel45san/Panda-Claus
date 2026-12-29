@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import piezas from '../datos/oficina.json';
+import { RECUERDOS } from './premios.js';
 
 // Arma el diorama del artefacto a la misma escala que el panda (1 mm = 0.025 m).
 const E = 0.025;
@@ -15,7 +16,19 @@ function geometria([tipo, d]) {
   return g;
 }
 
-export function armarOficina(kit, { conBase = true } = {}) {
+// Recuerdos de los países, con colores que la oficina ya usa: [ancho, alto, fondo, color, x, y, z]
+const FORMAS = {
+  alaska: [[8, 2, 8, '#3f4a57'], [6, 7, 6, '#ffc53d', 0, 2], [8, 2, 8, '#3f4a57', 0, 9], [3, 2, 3, '#3f4a57', 0, 11]],
+  silicon: [[9, 2, 6, '#3f4a57'], [11, 10, 2, '#1fa85a', 0, 2], [5, 5, 1, '#161b22', 0, 4.5, 1.4], [9, 1, 1, '#ffc53d', 0, 3, 1.2]],
+  mexico: [[7, 6, 5, '#d92f3a', 0, 4], [2, 4, 5, '#ffc53d', -2.4], [2, 4, 5, '#ffc53d', 2.4], [3, 7, 4, '#2ee87a', 4, 7], [5, 3, 4, '#ffc53d', 5.5, 11]],
+  venezuela: [[4, 7, 5, '#f5f5f2', -3, 4], [10, 4, 5, '#f5f5f2', 0, 4], [10.4, 1, 5.4, '#d92f3a', 0, 3.4], [3, 3, 6, '#ffc53d', -3], [3, 3, 6, '#ffc53d', 3]],
+  alemania: [[6, 5, 5, '#161b22'], [7, 6, 5, '#d92f3a', 0, 5], [5, 4, 5, '#f5f5f2', 0, 11], [6, 4, 6, '#161b22', 0, 15]],
+  japon: [[9, 9, 8, '#d92f3a'], [6, 4, 1, '#f5f5f2', 0, 4, 4], [1.6, 1.6, 1, '#161b22', -1.6, 5.4, 4.5], [1.6, 1.6, 1, '#161b22', 1.6, 5.4, 4.5]],
+  australia: [[7, 2, 6, '#c08a55'], [5, 16, 1.6, '#2ee87a', 0, 1], [1.4, 16.2, 2, '#f5f5f2', 0, 1]],
+  bolivia: [[7, 2, 5, '#3f4a57'], [8, 9, 2.4, '#ffc53d', 0, 3], [2, 1.6, 1, '#161b22', -2, 8, 1.4], [2, 1.6, 1, '#161b22', 2, 8, 1.4], [4, 1.4, 1, '#d92f3a', 0, 5, 1.4], [10, 3, 3, '#2ee87a', 0, 12]]
+};
+
+export function armarOficina(kit, { conBase = true, recuerdos = [], gorroClaus = false } = {}) {
   const grupo = new THREE.Group(), fijo = new THREE.Group(), tapa = new THREE.Group();
   tapa.position.set(0, 42, 37); tapa.rotation.x = 0.21;
   for (const p of piezas) {
@@ -33,6 +46,17 @@ export function armarOficina(kit, { conBase = true } = {}) {
   const silla = [[36, 5, 33, 0, 25.5, -17.5], [34, 22, 6, 0, 39, -31], [6, 11, 6, 0, 17.5, -16], [32, 2, 4, 0, 12, -16], [4, 2, 32, 0, 12, -16]];
   for (const [w, h, d, x, y, z] of silla) fijo.add(new THREE.Mesh(new THREE.BoxGeometry(w, h, d).translate(x, y, z), kit.mat('#3f4a57')));
   fijo.add(tapa);
+  // Una tarima al frente: cada recuerdo tiene su lugar fijo
+  if (recuerdos.length) {
+    fijo.add(kit.caja(128, 5, 14, '#6b4226', { x: 3, y: 8, z: 64 }));
+    RECUERDOS.forEach(({ id }, i) => {
+      if (!recuerdos.includes(id)) return;
+      const g = new THREE.Group(); g.add(...FORMAS[id].map(([w, h, d, c, x = 0, y = 0, z = 0]) => kit.caja(w, h, d, c, { x, y, z })));
+      g.position.set(-53 + i * 16, 13, 64); g.rotation.y = 0.5; g.scale.setScalar(1.15); fijo.add(g);
+    });
+  }
+  // El gorro del viaje completo, en su perchero
+  if (gorroClaus) for (const [w, h, d, c, x, y] of [[14, 2, 14, '#6b4226', 0, 8], [3, 58, 3, '#6b4226', 0, 10], [16, 3, 3, '#6b4226', 0, 58], [17, 5, 17, '#f5f5f2', 0, 66], [13, 8, 13, '#d92f3a', 0, 71], [8, 6, 8, '#d92f3a', 2, 79], [6, 6, 6, '#f5f5f2', 7, 80]]) fijo.add(kit.caja(w, h, d, c, { x: x + 60, y, z: -22 }));
   kit.fusionar(fijo);
   fijo.scale.setScalar(E);
   grupo.add(fijo);

@@ -73,7 +73,7 @@ button.puesto:hover:not(:disabled) { background: rgb(255 255 255 / .06); color: 
 #multi button.puesto:disabled { background: none; }
 .decision { display: grid; grid-template-columns: 116px minmax(0, 1fr); align-items: center; gap: 12px; margin-bottom: 10px; text-align: left; }
 .opciones-sala { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.opciones-sala button { min-height: 44px; padding: 8px 10px; font-size: 16px; }
+.opciones-sala button, #multi .prenda { min-height: 44px; padding: 8px 10px; font-size: 16px; }
 .paises-sala { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
 .paises-sala button { display: grid; align-content: center; gap: 2px; min-height: 58px; padding: 8px 12px; text-align: left; font-size: 14px; line-height: 1.2; font-weight: 500; }
 .paises-sala strong { font-size: 17px; }

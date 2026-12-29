@@ -5,6 +5,8 @@ import { crearMapa, enMapa } from './mapa.js';
 import { crearEscenaSala, crearEscenaMapa, crearEscenaPodio } from './escenas.js';
 import { cuerpo, nombreTecla, TORNEO } from '../core/ayuda.js';
 import { buscarSala, conectar, codigoNuevo } from './red.js';
+import { avance, guardar, premiarCon } from '../core/avance.js';
+import { PRENDAS, RECUERDOS } from '../core/premios.js';
 
 const modulos = import.meta.glob('./arenas/*.js');
 // Orden del viaje. Los archivos que no existan todavía se saltan.
@@ -58,11 +60,24 @@ export function crearTorneo({ abrir, salir }) {
   const algunoAprieta = (b = 'a') => dispositivos.lista.some((d) => d.estado?.[b]);
 
   // ---------- Sala ----------
+  // La prenda es de quien juega en este navegador: el primer puesto, o el propio en línea
+  const prendaDe = (i) => (i === (red ? red.yo : 0) ? avance.prenda : null);
+  function ropero(caja, js, escena, pintar) {
+    js.forEach((j, i) => {
+      if (j.prenda === prendaDe(i)) return;
+      const n = js[i] = new Luchador(i, { humano: false, escena, prenda: prendaDe(i) }); n.poner(...j.pos.toArray(), 0); n.vel.copy(j.vel); n.enSuelo = j.enSuelo; j.grupo.removeFromParent();
+    });
+    if (!avance.prendas.length) return;
+    const d = nodo('div', 'decision', caja); nodo('strong', '', d, 'Tu prenda');
+    const lista = [null, ...avance.prendas], k = lista.indexOf(avance.prenda), b = nodo('button', 'segundo prenda', d, `${PRENDAS.find((p) => p.id === avance.prenda)?.nombre ?? 'Ninguna'}  ›`); b.dataset.k = 'prenda'; b.setAttribute('aria-label', `Cambiar prenda. Ahora: ${b.textContent}`);
+    b.addEventListener('click', () => { avance.prenda = lista[(k + 1) % lista.length]; guardar(); pintar(); });
+  }
   function escenario({ escena, camara, kit, audio }) {
     const { update: animar } = crearEscenaSala(kit, escena);
-    camara.position.set(0, 3, 11); camara.lookAt(0, -2.6, 0); // los pandas arriba, el panel abajo
+    // Los pandas arriba y el panel abajo. En un teléfono parado es al revés, y más lejos para que entren los cuatro
+    if (camara.aspect < 0.75) { camara.position.set(0, 5, 24); camara.lookAt(0, 7.2, 0); } else { camara.position.set(0, 3, 11); camara.lookAt(0, -2.6, 0); }
     audio.musica('vuelo'); limpiar();
-    return { js: PANDAS.map((_, i) => { const j = new Luchador(i, { humano: false, escena }); j.poner(-4.5 + i * 3, 0, 0, 0); return j; }), animar };
+    return { js: PANDAS.map((_, i) => { const j = new Luchador(i, { humano: false, escena, prenda: prendaDe(i) }); j.poner(-4.5 + i * 3, 0, 0, 0); return j; }), animar };
   }
   const LLAVE = 'vuelta-mundo', MODOS = [['pais', 'Elegir país'], ['corto', 'Viaje corto'], ['completo', 'Viaje completo']], NIVELES = [[0, 'Tranquilos'], [1, 'Normales'], [2, 'Expertos']];
   const leerGuardado = () => { try { const x = JSON.parse(localStorage.getItem(LLAVE)); return x && typeof x === 'object' && !Array.isArray(x) ? x : {}; } catch { return {}; } };
@@ -139,7 +154,8 @@ export function crearTorneo({ abrir, salir }) {
       });
       function sumar(d) { const n = puestos.push(d) - 1; js[n].saltar(); js[n].vel.y = 7; audio.efecto('regalo'); kit.estallido(escena, [js[n].pos.x, 1.5, 0], js[n].color, 18, 4); }
       function pintarPuestos() { fichas.forEach((f, i) => { const d = puestos[i]; f.classList.toggle('dentro', !!d); f.lastChild.textContent = d ? d.nombre : i === puestos.length ? 'Bot. Toca para sumar a alguien' : 'Bot'; f.disabled = i > puestos.length; }); }
-      const pintar = () => conFoco(cuerpoSala, () => { cuerpoSala.replaceChildren(); decisiones(cuerpoSala, plan, true, (c) => { Object.assign(plan, c); guardarEn({ ...leerGuardado(), ...plan }); pintar(); }); b.textContent = rotulo(plan); });
+      const pintar = () => conFoco(cuerpoSala, () => { cuerpoSala.replaceChildren(); decisiones(cuerpoSala, plan, true, (c) => { Object.assign(plan, c); guardarEn({ ...leerGuardado(), ...plan }); pintar(); });
+        ropero(cuerpoSala, js, escena, pintar); b.textContent = rotulo(plan); });
       const b = nodo('button', '', pie), v = nodo('button', 'segundo', pie, 'Volver a la portada'); v.dataset.volver = '';
       b.addEventListener('click', () => { audio.arrancar(); limpiar(); ctx.completar(); });
       v.addEventListener('click', () => { terminarTodo(); salir(); });
@@ -227,6 +243,7 @@ export function crearTorneo({ abrir, salir }) {
         // La sala recién creada toma lo último que eligió el anfitrión. En partida rápida siempre es viaje corto con rivales tranquilos
         if (jefe && !red.publica && !propuesto) { propuesto = true; if (['modo', 'nivel', 'pais'].some((k) => red[k] !== plan[k])) red.elegir({ modo: plan.modo, nivel: plan.nivel, pais: plan.pais }); }
         if (!red.publica) decisiones(caja, red, jefe, (c) => { Object.assign(plan, c); guardarEn({ ...leerGuardado(), ...plan }); red.elegir(c); });
+        ropero(caja, js, escena, pintar);
         const botones = nodo('div', 'fila pie-sala', caja);
         if (jefe) { const b = nodo('button', '', botones, red.publica ? (cuantos > 1 ? `Empezar con ${cuantos}` : 'Empezar contra bots') : rotulo(red)); b.dataset.k = 'empezar'; b.addEventListener('click', () => { b.disabled = true; red.empezar(); }); if (!caja.contains(document.activeElement)) b.focus({ preventScroll: true }); }
         const inv = nodo('button', 'segundo', botones, 'Invitar'); inv.addEventListener('click', async () => {
@@ -291,7 +308,7 @@ export function crearTorneo({ abrir, salir }) {
       const { escena, camara, kit, audio, hud } = base;
       // Si el tema del país todavía no existe en audio.js, suena uno que sí
       const poner = (tema) => { try { audio.musica(tema); } catch { audio.musica(RESERVA[tema] ?? 'azotea'); } };
-      const jugadores = PANDAS.map((_, i) => new Luchador(i, { humano: i < puestos.length && !puestos[i].bot, escena }));
+      const jugadores = PANDAS.map((_, i) => new Luchador(i, { humano: i < puestos.length && !puestos[i].bot, escena, prenda: prendaDe(i) }));
       const mayor = Math.max(...chispas);
       if (mayor > 0) jugadores.forEach((j, i) => { if (chispas[i] === mayor) j.panda.ponerTraje(true); });
       let fase = 'reglas', reloj = def.segundos, cuenta = 3.2, ultimo = 4, espera = 0;
@@ -353,10 +370,15 @@ export function crearTorneo({ abrir, salir }) {
         fase = 'resultados'; tabla.remove();
         const orden = clasificar(jugadores, 'puntos');
         orden.forEach(({ j, lugar }) => { chispas[j.i] += PREMIO[lugar]; j.modo = lugar === 0 ? 'celebrar' : null; });
+        const mio = (i) => (red ? !!puestos[i]?.tu : i < puestos.length), premios = [];
+        if (orden.some(({ j, lugar }) => !lugar && mio(j.i))) { const x = premiarCon('recuerdos', RECUERDOS.find((q) => q.id === def.id)); if (x) premios.push(x.nombre); }
+        if (modoActual === 'completo' && parada === RUTA.length - 1 && !avance.gorroClaus && chispas.some((c, i) => c === Math.max(...chispas) && mio(i))) { avance.gorroClaus = true; premios.push('gorro de Panda Claus'); }
+        if (premios.length) guardar();
         audio.efecto('exito');
         const solo = modoActual === 'pais', mejores = jugadores.filter((j) => (red ? puestos[j.i]?.tu : j.humano)).map((j) => Math.floor(j.puntos)), record = mejores.length && Math.max(...mejores) > 0 && anotarMarca(def.id, Math.max(...mejores));
         const r = nodo('div', `reglas${solo && !red ? ' resultado-pais' : ''}`, raiz); nodo('h2', '', r, tituloGanador(orden, def.pais));
         if (record) nodo('p', 'listo', r, `Nueva mejor marca: ${Math.max(...mejores)}`);
+        if (premios.length) nodo('p', 'listo', r, `Nuevo en tu oficina: ${premios.join(' y ')}`);
         for (const { j, lugar } of orden) { const f = nodo('div', 'renglon', r); f.style.setProperty('--c', j.color); nodo('b', '', f, `${lugar + 1}.`); nodo('strong', '', f, j.nombre); nodo('span', '', f, `${Math.floor(j.puntos)} ${Math.floor(j.puntos) === 1 ? 'punto' : 'puntos'}`); nodo('em', '', f, solo ? '' : `+${PREMIO[lugar]}, van ${chispas[j.i]} chispas`); }
         if (!solo) nodo('p', '', r, parada + 1 < arenas.length ? `Sigue ${arenas[parada + 1].pais}, parada ${parada + 2} de ${arenas.length}.` : 'Era la última parada. ¡Al podio!');
         if (solo && !red) {
@@ -420,7 +442,7 @@ export function crearTorneo({ abrir, salir }) {
       const X = [0, -3.2, 3.2, 6.4], H = [2.2, 1.5, 1, 0.5], cajas = [kit.colision(0, -1, 0, 44, 1, 30)];
       const js = orden.map(({ j: { i }, lugar }, n) => {
         const h = H[lugar]; escena.add(kit.caja(2.6, h, 2.4, ['#ffc53d', '#cfd8e0', '#c08a55', '#64717f'][lugar], { x: X[n] })); cajas.push(kit.colision(X[n], 0, 0, 2.6, h, 2.4));
-        const j = new Luchador(i, { humano: true, escena }); j.poner(X[n], h, 0, 0); if (!lugar) j.panda.ponerTraje(true); j.modo = lugar === 3 ? null : 'celebrar'; return j;
+        const j = new Luchador(i, { humano: true, escena, prenda: prendaDe(i) }); j.poner(X[n], h, 0, 0); if (!lugar) j.panda.ponerTraje(true); j.modo = lugar === 3 ? null : 'celebrar'; return j;
       });
       audio.musica('vuelo'); audio.efecto('exito');
       limpiar(); const r = nodo('div', 'tarjeta', raiz);

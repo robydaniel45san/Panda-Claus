@@ -1,4 +1,4 @@
-**Empezar después de `mejora-3-torneo-corto.md`:** tocan los mismos archivos.
+Los premios (`mejora-2-premios.md`) ya están hechos: parte del código como está hoy. `premiarCon(lista, premio)` en `src/core/avance.js` entrega algo una sola vez; `ropero` y `prendaDe` en `src/multi/torneo.js` eligen y ponen la prenda; `armarOficina` tiene tarima y perchero ocupados: el trofeo del platino va en otro lugar visible, dentro de la base y sin atravesar muebles (mide las piezas de `src/datos/oficina.json`).
 
 El usuario quiere razones para volver a jugar, "como platinear un juego": logros, marcas de tiempo y un premio final.
 
@@ -10,6 +10,9 @@ El usuario quiere razones para volver a jugar, "como platinear un juego": logros
 - El aviso de logro no tapa el juego ni interrumpe un diálogo. Si salen varios, hacen fila.
 
 **Cuidado**
+- No cambies la dificultad de los minijuegos, las guías ni `ctx.jugado`: están medidas y publicadas. Los países son ocho y el viaje completo pasa por todos; el corto no cuenta como completo.
+- Ningún logro puede pedir algo que el juego no registra: comprueba en el código que el dato existe.
+- Tus pruebas usan el código real del juego, no una copia de sus reglas.
 - Los sellos del vuelo viven en `src/niveles/3-vuelo.js` (`sellos`, `ZONAS`). Pasa el dato por `ctx.completar`. Al seguir desde un punto guardado se conservan los sellos y la cuenta por ciudad: hoy `guardarPunto` no los incluye.
 - Cada logro se entrega una sola vez. Un guardado viejo recibe al abrir los que ya merece, en un solo aviso. Datos dañados no rompen nada. Borrar el avance borra también esto.
 - En línea, los logros son de tu propio puesto y no cambian la simulación ni los mensajes.

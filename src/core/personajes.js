@@ -78,7 +78,15 @@ const HOCICO = espejo([[3, 1], [3, 2], [5, 2], [5, 7], [3, 7], [3, 8]]);
 const OREJA = [[3, 8], [6, 8], [6, 9], [5, 9], [5, 10], [3, 10]];
 const MANCHAS = [[2, 0, 2.5], [3, -3.5, 3.5], [3, 3.5, 3.5], [2, -4, 4.5], [1, -1.5, 4.5], [1, 1.5, 4.5], [2, 4, 4.5], [3, -2.5, 5.5], [3, 2.5, 5.5]];
 
-export function crearPanda({ sudadera = '#2ee87a', orejas = '#2ee87a', escala = 1, delantal = null, sombrero = null, lentes = false } = {}) {
+const PRENDAS = {
+  audifonos: () => [caja(5, 5, 7, '#f5f5f2', -27, 33, 0), caja(5, 5, 7, '#f5f5f2', 27, 33, 0), caja(59, 5, 7, '#f5f5f2', 0, 43.5, 0), caja(5, 12, 7, '#f5f5f2', -27, 39, 0), caja(5, 12, 7, '#f5f5f2', 27, 39, 0), caja(7, 17, 17, '#ffc53d', -28, 20, 0), caja(7, 17, 17, '#ffc53d', 28, 20, 0)],
+  bufanda: () => [caja(39, 7, 33, '#d92f3a', 0, 37.5, 0), caja(9, 20, 4, '#d92f3a', 9, 25, 16), caja(9, 3, 4.4, '#f5f5f2', 9, 18, 16)],
+  piloto: () => [caja(52, 7, 38, '#6b4226', 0, 35, 0), caja(44, 7, 32, '#6b4226', 0, 41, 0), caja(6, 24, 20, '#6b4226', -26, 22, -2), caja(6, 24, 20, '#6b4226', 26, 22, -2), ...[-9, 9].flatMap((x) => [caja(16, 10, 4, '#ffc53d', x, 35, 20), caja(11, 6, 1, '#4db4ff', x, 35, 22.4)])],
+  sao: () => [caja(66, 3, 58, '#e0b46a', 0, 36, 0), caja(38, 11, 32, '#e0b46a', 0, 43, 0), caja(39, 3, 33, '#d92f3a', 0, 39, 0)],
+  delantal: () => [caja(25, 25, 1.4, '#f08fb8', 0, 23, 13.4), caja(12, 7, 1, '#f5f5f2', 0, 19, 14.6), caja(31.5, 3, 25.5, '#f5f5f2', 0, 27, 0)]
+};
+
+export function crearPanda({ sudadera = '#2ee87a', orejas = '#2ee87a', escala = 1, delantal = null, sombrero = null, lentes = false, prenda = null } = {}) {
   const raiz = new THREE.Group();
   const cuerpo = grupo(0, 0, 0);
   cuerpo.scale.setScalar(ESCALA * escala);
@@ -91,6 +99,8 @@ export function crearPanda({ sudadera = '#2ee87a', orejas = '#2ee87a', escala = 
   for (const [w, x, y] of MANCHAS) cabeza.add(caja(w * PX, PX, 1, NEGRO, x * PX, y * PX, 20.3));
   if (lentes) cabeza.add(caja(14, 1.4, 1.4, '#ffc53d', -12, 23, 21.5), caja(14, 1.4, 1.4, '#ffc53d', 12, 23, 21.5), caja(14, 1.4, 1.4, '#ffc53d', -12, 12, 21.5), caja(14, 1.4, 1.4, '#ffc53d', 12, 12, 21.5), caja(10, 1.4, 1.4, '#ffc53d', 0, 18, 21.5));
   if (sombrero) cabeza.add(caja(62, 3, 54, sombrero, 0, 36, 0), caja(36, 11, 30, sombrero, 0, 43, 0), caja(37, 3, 31, NEGRO, 0, 39, 0));
+  // La prenda ganada en la historia: una sola malla, en la cabeza o en el cuerpo. El traje la esconde
+  const enCuerpo = prenda === 'bufanda' || prenda === 'delantal', accesorio = grupo(0, 0, 0, ...(PRENDAS[prenda]?.() ?? []));
 
   // Las piezas "tela" cambian de color con el traje
   const tela = [caja(30, 23, 24, sudadera, 0, 25.5, 0), caja(32, 3, 25, sudadera, 0, 13.5, 0), caja(34, 3, 28, sudadera, 0, 38.5, 0)];
@@ -121,6 +131,7 @@ export function crearPanda({ sudadera = '#2ee87a', orejas = '#2ee87a', escala = 
     ...compactar(bI, [bI.children.find((m) => m.isMesh)]),
     ...compactar(bD, [bD.children.find((m) => m.isMesh)])
   ].filter((m) => m.userData.ropa);
+  if (accesorio.children.length) { compactar(accesorio); (enCuerpo ? torso : cabeza).add(accesorio); }
   compactar(cabeza); compactar(detalle);
   compactar(pI); compactar(pD); compactar(traje); compactar(gorro); compactar(punta);
   torso.add(traje); cabeza.add(gorro);
@@ -135,6 +146,7 @@ export function crearPanda({ sudadera = '#2ee87a', orejas = '#2ee87a', escala = 
       conTraje = si;
       traje.visible = gorro.visible = si;
       detalle.visible = !si;
+      accesorio.visible = !si;
       ropaMallas.forEach((m) => {
         const c = new THREE.Color(si ? ROJO : sudadera), a = m.geometry.attributes.color;
         for (let i = 0; i < a.count; i++) a.setXYZ(i, c.r, c.g, c.b);
