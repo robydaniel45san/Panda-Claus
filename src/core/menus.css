@@ -73,4 +73,4 @@ button.peligro, button.peligro:hover { color: #fff; background: #b3202b; }
 @media (max-height: 620px) { .cabecera { margin-bottom: 10px; } .ajuste { min-height: 0; padding: 4px 0; } .metas { margin-top: 10px; gap: 5px; } .datos { margin-top: 12px; padding-top: 10px; } }
 @media (max-width: 680px) { .lista-logros { grid-template-columns: 1fr; gap: 0; } }
 @media (prefers-reduced-motion: reduce) { .estrella.nueva { animation: none; } }
-@media (max-height: 620px) and (min-width: 901px) { .capitulo-boton { min-height: 168px; } }
+@media (max-height: 620px) and (min-width: 861px) { .capitulo-boton { min-height: 168px; } }
