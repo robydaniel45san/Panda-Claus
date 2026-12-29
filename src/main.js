@@ -18,6 +18,7 @@ import { crearCalidad } from './core/calidad.js';
 import { crearMenus, listaMetas, estrellasTotales, CAPITULOS } from './core/menus.js';
 import { avance, opciones, guardar, anotar, premiarCon, DIFICULTADES } from './core/avance.js';
 import { PRENDAS } from './core/premios.js';
+import { LOGROS, evaluarLogros } from './core/logros.js';
 import crearRelevo from './core/relevo.js';
 
 // Los niveles se cargan por número de archivo: 1-oficina.js, 2-azotea.js...
@@ -56,7 +57,7 @@ const nuevoEstado = () => ({ regalos: 0, piezas: 0, errores: 0 });
 let estado = nuevoEstado(), respaldo = { ...estado };
 const sinLibro = /[?&]nivel=/.test(location.search) && !/[?&]libro/.test(location.search); // ?nivel=N va directo al juego; ?nivel=N&libro muestra la página
 let punto = null; // último punto guardado del capítulo: { datos, estado, t }
-let tPrevio = 0; // segundos jugados antes del punto desde el que se siguió
+let jugado = 0, facil = false; // segundos de juego del capítulo, sin contar diálogos ni cargas, y si en algún momento fue en Tranquila
 let reintentos = 0, defActual = null;
 let nivelAyuda = null, nivel = null, escena = null, kit = null, indice = -1, t = 0, cambiando = false, pausa = false, red = null, leyendo = false, porLeer = false;
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -110,18 +111,20 @@ function recordar(i) {
 }
 // r: { metas: [bool, bool, bool], datos: [[nombre, valor]], regalos }
 function terminar(i, def, r = {}) {
-  const tiempo = t + tPrevio, logradas = r.metas ?? [];
+  const tiempo = jugado, logradas = r.metas ?? [];
   let nuevas = [], premio = null;
   if (!sinLibro) {
-    nuevas = anotar(def.id, { metas: logradas, tiempo, regalos: r.regalos });
+    nuevas = anotar(def.id, { metas: logradas, tiempo, regalos: r.regalos, elegible: !!def.metas && !facil });
     premio = premiarCon('prendas', PRENDAS.find((p) => p.capitulo === def.id));
+    if (def.id === 'vuelo' && r.sellos >= 5) avance.pasaporte = true;
     if (i === NIVELES.length - 1) { avance.terminado = true; avance.partida = null; guardar(); } else { avance.partida = { i: i + 1, estado, punto: null }; avance.abiertos = Math.max(avance.abiertos, i + 2); guardar(); }
+    evaluarLogros();
   }
   if (!def.metas) { cargar(i + 1); return; }
   input.bloqueado = true; hud.guia(null); hud.interaccion(null);
   const final = i === NIVELES.length - 1;
   const relevo = () => iniciarRelevo();
-  menus.resultado({ n: i, titulo: def.titulo, metas: def.metas, logradas, nuevas, tiempo, datos: [...(r.datos ?? []), ...(premio ? [['Prenda nueva', premio.nombre]] : [])], seguir: () => final && !avance.relevoVisto ? relevo() : cargar(i + 1), repetir: () => cargar(i, 'cero'), ...(final ? { relevo } : {}) });
+  menus.resultado({ n: i, titulo: def.titulo, metas: def.metas, logradas, nuevas, tiempo, facil, datos: [...(r.datos ?? []), ...(premio ? [['Prenda nueva', premio.nombre]] : [])], seguir: () => final && !avance.relevoVisto ? relevo() : cargar(i + 1), repetir: () => cargar(i, 'cero'), ...(final ? { relevo } : {}) });
 }
 
 async function iniciarRelevo() {
@@ -165,14 +168,14 @@ async function abrir(def, { etiqueta = '', seguir, reintento = false, breve = fa
   camara.fov = 58; camara.up.set(0, 1, 0); camara.updateProjectionMatrix();
   let cerrado = false;
   const una = (f) => (...a) => { if (!cerrado) { cerrado = true; f(...a); } };
-  tPrevio = punto?.t ?? 0;
+  jugado = punto?.t ?? 0; facil = !!punto?.facil;
   const ctx = {
     THREE, escena, camara, input, hud, audio, kit, estado, Jugador, crearPanda, crearSanta,
     completar: una(seguir), sinAyuda: () => ayuda.poner(null),
     fallar: una((motivo) => { estado.errores++; respaldo.errores++; reintentos++; audio.efecto('error'); mostrarFallo(motivo); }),
     reintento, punto: punto?.datos ?? null, get dificultad() { return DIFICULTADES[opciones.dificultad]; },
     // Desde aquí se sigue si el jugador pierde o cierra el juego. "datos" tiene que poder escribirse como JSON.
-    guardarPunto(datos) { punto = { datos, estado: { ...estado }, t: t + tPrevio }; recordar(indice); }
+    guardarPunto(datos) { punto = { datos, estado: { ...estado }, t: jugado, facil }; recordar(indice); }
   };
   red = enLinea; defActual = def; nivelAyuda = def.ayuda ? { ...def.ayuda, metas: def.metas, ganadas: () => avance.marcas[def.id]?.metas ?? [] } : null;
   if (pagina) { porLeer = leyendo = true; audio.bajar(true); }
@@ -195,6 +198,7 @@ function rotularPortada() {
   const p = avance.partida, c = p && CAPITULOS[p.i], n = estrellasTotales();
   $('jugar-texto').textContent = p ? 'Continuar' : avance.terminado ? 'Jugar de nuevo' : 'Empezar la guardia';
   $('jugar-detalle').textContent = p ? `Capítulo ${p.i + 1}: ${c.titulo}` : 'La historia, en 5 capítulos';
+  $('logros-detalle').textContent = `${avance.logros.length} de ${LOGROS.length}`;
   $('elegir-detalle').textContent = n ? `${n} de 12 estrellas` : '';
   $('elegir').classList.toggle('oculto', avance.abiertos < 2 && !n);
 }
@@ -205,7 +209,7 @@ async function portada() {
   if (indice !== -1) return;
   escena = new THREE.Scene(); kit = crearKit(); t = 0;
   kit.noche(escena, { luna: false, niebla: '#141a33' });
-  const of = armarOficina(kit, { recuerdos: avance.recuerdos, gorroClaus: avance.gorroClaus }), p = crearPanda({ prenda: avance.prenda });
+  const of = armarOficina(kit, { recuerdos: avance.recuerdos, gorroClaus: avance.gorroClaus, trofeoPlatino: avance.logros.includes('platino') }), p = crearPanda({ prenda: avance.prenda });
   p.grupo.position.copy(of.asiento); escena.add(of.grupo, p.grupo);
   const luz = new THREE.PointLight('#2ee87a', 2.2, 4); luz.position.set(-0.8, 2.6, -1.1); escena.add(luz);
   const calida = new THREE.PointLight('#ffc58a', 26, 10); calida.position.set(1.8, 3.4, 2.2); escena.add(calida);
@@ -231,6 +235,7 @@ alMenu('en-linea', () => { indice = EN_MULTI; torneo.enLinea(); });
 alMenu('abrir-opciones', () => menus.opciones());
 alMenu('opciones-pausa', () => menus.opciones(true));
 alMenu('como', () => ayuda.abrir(PORTADA));
+alMenu('ver-logros', () => menus.logros());
 alMenu('como-pausa', () => ayuda.abrir(nivelAyuda ?? PORTADA));
 alMenu('seguir', () => ponerPausa(false));
 alMenu('repetir', () => { ponerPausa(false); cargar(indice, 'cero'); });
@@ -271,7 +276,7 @@ addEventListener('blur', alIrse); document.addEventListener('visibilitychange', 
 addEventListener('pointerdown', () => audio.arrancar(), { once: true });
 
 // El mouse se captura solo cuando sirve para mirar: nunca en menús, ventanas o páginas del libro
-const VENTANAS = ['fallo', 'resultado', 'opciones', 'capitulos', 'portada'];
+const VENTANAS = ['fallo', 'resultado', 'logros', 'opciones', 'capitulos', 'portada'];
 function atenderMouse() {
   const camina = enHistoria() && !!nivel?.desde;
   document.body.classList.toggle('historia', enHistoria()); document.body.classList.toggle('con-camara', camina);
@@ -283,7 +288,10 @@ input.alSoltarMouse = () => { soltado = performance.now(); if (sePuedePausar() &
 
 function paso(dt) {
   input.antes();
-  if (nivel && !pausa && !ayuda.abierta) { t += dt; hud.actualizar(dt); nivel?.update(dt, t); kit?.actualizar(dt); hud.proyectar(camara, nivel?.desde); }
+  if (nivel && !pausa && !ayuda.abierta) {
+    if (!cambiando && !hud.enDialogo) { jugado += dt; facil ||= opciones.dificultad === 'tranquila'; }
+    t += dt; hud.actualizar(dt); nivel?.update(dt, t); kit?.actualizar(dt); hud.proyectar(camara, nivel?.desde);
+  }
   input.despues();
 }
 // En línea los pasos llegan de la red, siempre de 1/60, y la pausa no detiene a los demás
@@ -310,12 +318,13 @@ render.setAnimationLoop((ahora) => {
 const url = new URLSearchParams(location.search), pedido = +url.get('nivel'), arena = url.get('arena'), invitacion = url.get('sala')?.toUpperCase();
 crearTactil(input);
 window.__juego = {
-  render, camara, input, hud, cargar, get estado() { return estado; }, get escena() { return escena; }, get nivel() { return nivel; }, get indice() { return indice; }, get listo() { return !cambiando; }, get red() { return red; },
+  render, camara, input, hud, cargar, get estado() { return estado; }, get escena() { return escena; }, get nivel() { return nivel; }, get indice() { return indice; }, get listo() { return !cambiando; }, get jugado() { return jugado; }, get red() { return red; },
   pintar() { compositor.render(); }, calidad, avance, opciones, get punto() { return punto; },
   // Para grabar o probar sin que perder el foco pause el juego
   sinPausa() { esperarAlVolver = false; },
   avanzar(seg, cada) { for (let k = 0; k < seg * 60; k++) { cada?.(k); paso(1 / 60); } }
 };
+evaluarLogros(true); // un guardado previo recibe de una vez todos los logros que ya merece
 if (pedido) cargar(pedido - 1);
 else if (arena) { indice = EN_MULTI; torneo.empezar(arena); }
 else if (/^[A-Z]{4}$/.test(invitacion ?? '')) { indice = EN_MULTI; torneo.enLinea(invitacion); } else mostrarPortada();

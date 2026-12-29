@@ -7,6 +7,7 @@ import { cuerpo, nombreTecla, TORNEO } from '../core/ayuda.js';
 import { buscarSala, conectar, codigoNuevo } from './red.js';
 import { avance, guardar, premiarCon } from '../core/avance.js';
 import { PRENDAS, RECUERDOS } from '../core/premios.js';
+import { evaluarLogros } from '../core/logros.js';
 
 const modulos = import.meta.glob('./arenas/*.js');
 // Orden del viaje. Los archivos que no existan todavía se saltan.
@@ -374,6 +375,7 @@ export function crearTorneo({ abrir, salir }) {
         if (orden.some(({ j, lugar }) => !lugar && mio(j.i))) { const x = premiarCon('recuerdos', RECUERDOS.find((q) => q.id === def.id)); if (x) premios.push(x.nombre); }
         if (modoActual === 'completo' && parada === RUTA.length - 1 && !avance.gorroClaus && chispas.some((c, i) => c === Math.max(...chispas) && mio(i))) { avance.gorroClaus = true; premios.push('gorro de Panda Claus'); }
         if (premios.length) guardar();
+        evaluarLogros();
         audio.efecto('exito');
         const solo = modoActual === 'pais', mejores = jugadores.filter((j) => (red ? puestos[j.i]?.tu : j.humano)).map((j) => Math.floor(j.puntos)), record = mejores.length && Math.max(...mejores) > 0 && anotarMarca(def.id, Math.max(...mejores));
         const r = nodo('div', `reglas${solo && !red ? ' resultado-pais' : ''}`, raiz); nodo('h2', '', r, tituloGanador(orden, def.pais));

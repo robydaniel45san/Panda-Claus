@@ -1,6 +1,7 @@
 // Menús fuera del juego: capítulos, opciones, metas y resultados. También el manejo con flechas y con mando.
 import './menus.css';
 import { avance, opciones, guardar, borrarAvance, DIFICULTADES, estrellasDe, enMinutos } from './avance.js';
+import { LOGROS, MEDALLAS, medalla } from './logros.js';
 
 const nodo = (tipo, clase, padre, texto) => { const e = document.createElement(tipo); if (clase) e.className = clase; if (texto != null) e.textContent = texto; padre?.append(e); return e; };
 const PICO = 'M6 .6 7.7 4.2 11.6 4.7 8.8 7.4 9.5 11.3 6 9.4 2.5 11.3 3.2 7.4 .4 4.7 4.3 4.2Z';
@@ -23,7 +24,27 @@ export function listaMetas(padre, metas, ganadas = [], nuevas = []) {
 
 export function crearMenus({ audio, input, alCambiar }) {
   const capa = (id, titulo) => { const c = nodo('div', 'pantalla oculto capa', document.body); c.id = id; c.setAttribute('role', 'dialog'); c.setAttribute('aria-modal', 'true'); c.setAttribute('aria-label', titulo); return nodo('section', 'hoja', c); };
-  const hojaCap = capa('capitulos', 'Elegir capítulo'), hojaOpc = capa('opciones', 'Opciones'), hojaRes = capa('resultado', 'Capítulo terminado');
+  const hojaCap = capa('capitulos', 'Elegir capítulo'), hojaOpc = capa('opciones', 'Opciones'), hojaRes = capa('resultado', 'Capítulo terminado'), hojaLog = capa('logros', 'Logros');
+  // Avisos de logro: de a uno, arriba, donde no tapan botones
+  const cola = []; let avisando = false;
+  function avisar() {
+    const a = cola[0]; if (avisando || !a) return;
+    avisando = true; cola.shift(); const d = nodo('div', `aviso-logro${a.platino ? ' platino' : ''}`, document.body); d.setAttribute('role', 'status'); nodo('strong', '', d, a.titulo); nodo('span', '', d, a.texto); audio.efecto('exito');
+    setTimeout(() => { d.remove(); avisando = false; avisar(); }, a.platino ? 6000 : 3200);
+  }
+  addEventListener('logros-nuevos', ({ detail: { nuevos, resumir } }) => {
+    const platino = nuevos.some((l) => l.id === 'platino'), otros = nuevos.filter((l) => l.id !== 'platino');
+    if (otros.length > (resumir ? 1 : 2)) cola.push({ titulo: `${otros.length} logros nuevos`, texto: 'Míralos en la portada, en «Logros».' }); else for (const l of otros) cola.push({ titulo: `Logro: ${l.nombre}`, texto: l.texto });
+    if (platino) cola.push({ titulo: '¡Platino de guardia!', texto: 'Ganaste la sudadera dorada y el trofeo de la oficina.', platino });
+    avisar();
+  });
+  function logros() {
+    volverA = document.activeElement; hojaLog.replaceChildren();
+    const n = avance.logros.length, cab = nodo('header', 'cabecera', hojaLog); nodo('h2', '', cab, 'Logros'); nodo('p', 'total', cab, `${n} de ${LOGROS.length} · ${Math.floor((n / LOGROS.length) * 100)} %`);
+    const lista = nodo('ul', 'lista-logros', hojaLog);
+    for (const l of LOGROS) { const si = avance.logros.includes(l.id), f = nodo('li', `logro${si ? ' logrado' : ''}`, lista); estrella(f, si); const x = nodo('div', '', f); nodo('strong', '', x, l.nombre); nodo('small', '', x, l.texto); f.setAttribute('aria-label', `${l.nombre}. ${l.texto} ${si ? 'Conseguido' : 'Pendiente'}`); }
+    const pie = nodo('div', 'botones pie-hoja', hojaLog), b = nodo('button', '', pie, 'Volver'); b.dataset.volver = ''; b.addEventListener('click', () => cerrar(hojaLog)); mostrar(hojaLog, b);
+  }
   let volverA = null, saltarRelevoActivo = null;
   const mostrar = (h, foco) => { h.parentNode.classList.remove('oculto'); h.parentNode.scrollTop = 0; (foco ?? h.querySelector('button, input')).focus({ preventScroll: true }); };
   const cerrar = (h) => { h.parentNode.classList.add('oculto'); input.limpiar(); const f = volverA; volverA = null; if (f?.isConnected && f.offsetParent) f.focus(); };
@@ -39,6 +60,7 @@ export function crearMenus({ audio, input, alCambiar }) {
       nodo('span', 'hora', b, c.hora); nodo('strong', '', b, abierto ? c.titulo : 'Por descubrir');
       nodo('span', 'lugar', b, abierto ? c.lugar : `Termina el capítulo ${i}`);
       const e = nodo('span', 'fila-estrellas', b), m = avance.marcas[c.id];
+      if (abierto && m?.mejorValido) nodo('b', 'medalla-cap', e.previousSibling, `${medalla(c.id, m.mejorValido)} · ${enMinutos(m.mejorValido)}`);
       if (!c.final) { for (let k = 0; k < 3; k++) estrella(e, m?.metas?.[k]); e.setAttribute('aria-label', `${estrellasDe(c.id)} de 3 estrellas`); } else e.append(avance.terminado ? 'Terminado' : abierto ? 'El final' : '');
       if (abierto) { ultimo = b; b.addEventListener('click', () => { hojaCap.parentNode.classList.add('oculto'); elegir(i); }); }
     });
@@ -80,11 +102,13 @@ export function crearMenus({ audio, input, alCambiar }) {
   }
 
   // ---------- Resultado del capítulo ----------
-  function resultado({ n, titulo, metas, logradas, nuevas, tiempo, datos = [], seguir, repetir, relevo }) {
-    hojaRes.replaceChildren(); const antes = avance.marcas[CAPITULOS[n].id]?.metas ?? [];
+  function resultado({ n, titulo, metas, logradas, nuevas, tiempo, datos = [], facil = false, seguir, repetir, relevo }) {
+    hojaRes.replaceChildren(); const { id } = CAPITULOS[n], antes = avance.marcas[id]?.metas ?? [];
     const cab = nodo('header', 'cabecera', hojaRes), x = nodo('div', '', cab); nodo('p', 'antes', x, `Capítulo ${n + 1} terminado`); nodo('h2', '', x, titulo);
     listaMetas(hojaRes, metas, metas.map((_, i) => logradas[i] || antes[i]), nuevas);
-    const d = nodo('dl', 'datos', hojaRes); for (const [k, v] of [['Tiempo', enMinutos(tiempo)], ...datos]) { const c = nodo('div', '', d); nodo('dt', '', c, k); nodo('dd', '', c, v); }
+    const d = nodo('dl', 'datos', hojaRes); for (const [k, v] of [['Tiempo', enMinutos(tiempo)], ['Medalla', facil ? 'Ninguna' : medalla(id, tiempo)], ...datos]) { const c = nodo('div', '', d); nodo('dt', '', c, k); nodo('dd', '', c, v); }
+    const falta = MEDALLAS[id].map((x, k) => [x, ['plata', 'oro'][k]]).find(([x]) => tiempo > x), mejor = avance.marcas[id]?.mejorValido;
+    nodo('p', 'nota-tiempo', hojaRes, facil ? 'En Tranquila no hay medallas, porque el reloj da más tiempo.' : `${falta ? `Te sobraron ${Math.ceil(tiempo - falta[0])} s para ${falta[1]}.` : '¡No se puede pedir más!'}${mejor < tiempo ? ` Tu mejor tiempo: ${enMinutos(mejor)} (${medalla(id, mejor)}).` : ''} Los diálogos no cuentan.`);
     const pie = nodo('div', 'botones pie-hoja', hojaRes), s = nodo('button', '', pie, 'Siguiente capítulo'), r = nodo('button', 'segundo', pie, 'Repetir');
     const [alSeguir, alRepetir, alVer] = accionesUnicas(...[seguir, repetir, relevo].map((f) => () => { input.limpiar(); f?.(); }));
     s.addEventListener('click', alSeguir); r.addEventListener('click', alRepetir);
@@ -109,7 +133,7 @@ export function crearMenus({ audio, input, alCambiar }) {
   }
 
   // ---------- Flechas y mando ----------
-  const CAPAS = ['#ayuda', '#opciones', '#resultado', '#capitulos', '#relevo-fin', '#fallo', '#pausa', '#portada'];
+  const CAPAS = ['#ayuda', '#opciones', '#resultado', '#logros', '#capitulos', '#relevo-fin', '#fallo', '#pausa', '#portada'];
   const capaActiva = () => { const l = document.querySelector('#libro:not(.fuera)'); if (l) return l; for (const s of CAPAS) { const c = document.querySelector(s); if (c && !c.classList.contains('oculto')) return c; } return null; };
   const enfocables = (c) => [...c.querySelectorAll('button:not(:disabled), input, a[href]')].filter((e) => e.offsetParent && e.tabIndex >= 0);
   // Salta al control más cercano en la dirección pedida
@@ -153,5 +177,5 @@ export function crearMenus({ audio, input, alCambiar }) {
     }
     previos = b;
   }
-  return { capitulos, opciones: verOpciones, resultado, saltarRelevo, finRelevo, leerMando, get abierto() { return !!capaActiva(); } };
+  return { capitulos, opciones: verOpciones, resultado, logros, saltarRelevo, finRelevo, leerMando, get abierto() { return !!capaActiva(); } };
 }

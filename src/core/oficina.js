@@ -28,7 +28,7 @@ const FORMAS = {
   bolivia: [[7, 2, 5, '#3f4a57'], [8, 9, 2.4, '#ffc53d', 0, 3], [2, 1.6, 1, '#161b22', -2, 8, 1.4], [2, 1.6, 1, '#161b22', 2, 8, 1.4], [4, 1.4, 1, '#d92f3a', 0, 5, 1.4], [10, 3, 3, '#2ee87a', 0, 12]]
 };
 
-export function armarOficina(kit, { conBase = true, recuerdos = [], gorroClaus = false } = {}) {
+export function armarOficina(kit, { conBase = true, recuerdos = [], gorroClaus = false, trofeoPlatino = false } = {}) {
   const grupo = new THREE.Group(), fijo = new THREE.Group(), tapa = new THREE.Group();
   tapa.position.set(0, 42, 37); tapa.rotation.x = 0.21;
   for (const p of piezas) {
@@ -57,6 +57,8 @@ export function armarOficina(kit, { conBase = true, recuerdos = [], gorroClaus =
   }
   // El gorro del viaje completo, en su perchero
   if (gorroClaus) for (const [w, h, d, c, x, y] of [[14, 2, 14, '#6b4226', 0, 8], [3, 58, 3, '#6b4226', 0, 10], [16, 3, 3, '#6b4226', 0, 58], [17, 5, 17, '#f5f5f2', 0, 66], [13, 8, 13, '#d92f3a', 0, 71], [8, 6, 8, '#d92f3a', 2, 79], [6, 6, 6, '#f5f5f2', 7, 80]]) fijo.add(kit.caja(w, h, d, c, { x: x + 60, y, z: -22 }));
+  // El trofeo del platino, sobre el escritorio, a la vista
+  if (trofeoPlatino) for (const [w, h, d, y, c, x = 0] of [[10, 4, 10, 40, '#6b4226'], [3, 4, 3, 44, '#ffc53d'], [9, 8, 9, 48, '#ffc53d'], [11, 2, 11, 56, '#ffc53d'], [2, 6, 3, 49, '#ffc53d', -6.5], [2, 6, 3, 49, '#ffc53d', 6.5]]) fijo.add(kit.caja(w, h, d, c, { x: 32 + x, y, z: 41 }));
   kit.fusionar(fijo);
   fijo.scale.setScalar(E);
   grupo.add(fijo);

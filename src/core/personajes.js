@@ -87,6 +87,7 @@ const PRENDAS = {
 };
 
 export function crearPanda({ sudadera = '#2ee87a', orejas = '#2ee87a', escala = 1, delantal = null, sombrero = null, lentes = false, prenda = null } = {}) {
+  if (prenda === 'dorado') sudadera = '#c98f12'; // oro viejo: no se confunde con el amarillo de Nube
   const raiz = new THREE.Group();
   const cuerpo = grupo(0, 0, 0);
   cuerpo.scale.setScalar(ESCALA * escala);

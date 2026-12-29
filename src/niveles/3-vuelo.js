@@ -430,7 +430,7 @@ export default {
           else if (magia <= 0) { fase = 'fin'; ctx.fallar('Se acabó la magia y el trineo aterrizó en una hamaca.'); }
         } else if (fase === 'caida') {
           hud.barra('magia', 'Magia', 0);
-          if (caida > 2.5) { fase = 'fin'; audio.efecto('choque'); kit.estallido(escena, nave.position, '#ffb347', 60, 14); ctx.completar({ metas: [true, estado.regalos >= META, mejorRacha >= 10], datos: [['Regalos', `${estado.regalos}`], ['Mejor racha', `${mejorRacha}`], ['Choques', `${golpes}`]], regalos: estado.regalos }); }
+          if (caida > 2.5) { fase = 'fin'; audio.efecto('choque'); kit.estallido(escena, nave.position, '#ffb347', 60, 14); ctx.completar({ metas: [true, estado.regalos >= META, mejorRacha >= 10], datos: [['Regalos', `${estado.regalos}`], ['Mejor racha', `${mejorRacha}`], ['Choques', `${golpes}`], ['Sellos', `${sellos} de ${ZONAS.length}`]], regalos: estado.regalos, sellos }); }
         }
       },
       dispose() { hud.quitar('magia'); hud.quitar('racha'); hud.quitar('regalos'); hud.quitar('sellos'); }

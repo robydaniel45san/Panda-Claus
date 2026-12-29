@@ -114,6 +114,7 @@ button.segundo:hover { background: #2b3440; }
 .menu #jugar, .menu #seguir { padding-block: 13px; font-size: 20px; color: var(--oscuro); background: var(--verde); }
 .menu #jugar small { color: #0d4526; }
 .menu #jugar:hover, .menu #jugar:focus-visible, .menu #seguir:hover, .menu #seguir:focus-visible { background: #63f29d; }
+@media (max-height: 820px) { #portada h1 { font-size: clamp(52px, min(9.1vw, 13.5vh), 132px); } .menu button { padding-block: 6px; } .menu #jugar, .menu #seguir { padding-block: 10px; } }
 .portada-pie { color: var(--tenue); font-size: 14px; }
 .portada-pie a { color: var(--verde); font-weight: 700; text-underline-offset: 3px; }
 .portada-teclas kbd { margin: 0 3px 0 12px; padding: 0 6px; font-size: 13px; }
